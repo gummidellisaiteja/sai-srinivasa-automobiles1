@@ -1,0 +1,36 @@
+{
+  "name": "sai-srinivasa-automobiles",
+  "version": "1.0.0",
+  "description": "Sai Srinivasa Automobiles Website & Owner Console Node.js Express Backend with MySQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node --check server.js && node --check config/db.js && node --check config/ensureTables.js && node --check config/mailer.js && node --check config/supabase.js && node --check middleware/auth.js && node --check routes/auth.js && node --check routes/parts.js && node --check routes/requests.js && node --check routes/payments.js && node --check routes/dashboard.js && node --check routes/owner.js && node --check script.js && node --check pwa.js && node --check sw.js && node --check owner.js",
+    "lint": "node --check server.js && node --check config/db.js && node --check config/ensureTables.js && node --check config/mailer.js && node --check config/supabase.js && node --check middleware/auth.js && node --check routes/auth.js && node --check routes/parts.js && node --check routes/requests.js && node --check routes/payments.js && node --check routes/dashboard.js && node --check routes/owner.js && node --check script.js && node --check pwa.js && node --check sw.js && node --check owner.js"
+  },
+  "keywords": [
+    "automobile",
+    "spare-parts",
+    "express",
+    "node"
+  ],
+  "author": "Sai Srinivasa Automobiles",
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.0.16"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}

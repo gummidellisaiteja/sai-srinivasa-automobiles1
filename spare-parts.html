@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Spare Parts Catalog | Sai Srinivasa Automobiles | Madhira</title>
+    <meta name="description" content="Complete spare parts catalog for two-wheelers, four-wheelers, and tractors at Sai Srinivasa Automobiles, Nemali X Road, Madhira. Call or WhatsApp 8790460012.">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <meta name="theme-color" content="#0f1218">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SaiAuto">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png">
+
+    <!-- Redesign Stylesheet -->
+    <link rel="stylesheet" href="/style.css?v=5">
+</head>
+<body class="page-spare-parts">
+
+    <!-- TOP HEADER -->
+    <header class="site-header" id="header">
+        <div class="container header-inner">
+            <a href="index.html#home" class="brand-link" aria-label="Sai Srinivasa Automobiles Home">
+                <span class="brand-mark" aria-hidden="true">
+                    <i class="fa-solid fa-gear"></i>
+                    <i class="fa-solid fa-wrench"></i>
+                </span>
+                <span class="brand-name brand-name-full">Sai Srinivasa Automobiles</span>
+                <span class="brand-name brand-name-short">Sai Srinivasa</span>
+            </a>
+
+            <nav class="desktop-nav" aria-label="Primary navigation">
+                <a href="index.html#home" data-i18n="navHome">Home</a>
+                <a href="index.html#about" data-i18n="navAbout">About</a>
+                <a href="index.html#services" class="active" data-i18n="navServices">Services</a>
+                <a href="index.html#gallery" data-i18n="navGallery">Gallery</a>
+                <a href="index.html#contact" data-i18n="navContact">Contact</a>
+            </nav>
+
+            <div class="header-actions">
+                <button type="button" class="header-install-btn hidden" data-pwa-install-btn aria-label="Install Sai Srinivasa Automobiles App">
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                    <span>Install App</span>
+                </button>
+                <div class="lang-toggle" role="group" aria-label="Language switcher">
+                    <button type="button" class="lang-btn lang-en-btn active" onclick="switchLanguage('en')">EN</button>
+                    <button type="button" class="lang-btn lang-te-btn" onclick="switchLanguage('te')">తె</button>
+                </div>
+                <a href="tel:8790460012" class="header-call-btn" aria-label="Call Sai Srinivasa Automobiles at 8790460012">
+                    <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                    <span class="header-call-label" data-i18n="callNow">Call Now</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- SUBPAGE HERO -->
+        <section class="subpage-hero">
+            <div class="container">
+                <a href="index.html#home" class="back-link">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    <span data-i18n="backToHome">Back to Home</span>
+                </a>
+                <h1 data-i18n="allPartsHeading">Spare Parts Catalog</h1>
+                <p data-i18n="allPartsSubtitle">Browse genuine spare parts for two-wheelers, four-wheelers (parts only), and tractors. Call or WhatsApp 8790460012 for stock confirmation.</p>
+            </div>
+        </section>
+
+        <!-- FULL CATALOG -->
+        <section class="section section-surface" id="catalog">
+            <div class="container">
+                <div class="vehicle-quick-chips" role="group" aria-label="Quick vehicle filter">
+                    <button type="button" class="vehicle-chip active" data-vehicle="All" onclick="filterByVehicle('All', false)">
+                        <span data-i18n="filterAllVehicles">All Vehicles</span>
+                        <span class="vehicle-chip-count" id="chipCountAll">51</span>
+                    </button>
+                    <button type="button" class="vehicle-chip" data-vehicle="Two Wheeler" onclick="filterByVehicle('Two Wheeler', false)">
+                        <i class="fa-solid fa-motorcycle" aria-hidden="true"></i>
+                        <span data-i18n="filterTwoWheeler">Two Wheeler</span>
+                        <span class="vehicle-chip-count" id="chipCountBike">20</span>
+                    </button>
+                    <button type="button" class="vehicle-chip" data-vehicle="Four Wheeler" onclick="filterByVehicle('Four Wheeler', false)">
+                        <i class="fa-solid fa-car-side" aria-hidden="true"></i>
+                        <span data-i18n="filterFourWheeler">Four Wheeler</span>
+                        <span class="vehicle-chip-count" id="chipCountCar">16</span>
+                    </button>
+                    <button type="button" class="vehicle-chip" data-vehicle="Tractor" onclick="filterByVehicle('Tractor', false)">
+                        <i class="fa-solid fa-tractor" aria-hidden="true"></i>
+                        <span data-i18n="filterTractor">Tractor</span>
+                        <span class="vehicle-chip-count" id="chipCountTractor">15</span>
+                    </button>
+                </div>
+
+                <div class="catalog-toolbar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="text" id="searchInput" placeholder="Search part name, vehicle, or category..." data-i18n-placeholder="searchPlaceholder" oninput="handleSearchInput()" aria-label="Search spare parts">
+                        <button type="button" id="searchClearBtn" class="search-clear-btn hidden" onclick="clearSearchInput()" aria-label="Clear search">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </div>
+
+                    <div class="filter-row">
+                        <select id="vehicleFilter" onchange="onVehicleSelectChange()" aria-label="Filter by vehicle type">
+                            <option value="All" data-i18n="filterAllVehicles">All Vehicles</option>
+                            <option value="Two Wheeler" data-i18n="filterTwoWheeler">Two Wheeler</option>
+                            <option value="Four Wheeler" data-i18n="filterFourWheeler">Four Wheeler</option>
+                            <option value="Tractor" data-i18n="filterTractor">Tractor</option>
+                        </select>
+
+                        <select id="categoryFilter" onchange="applyFilters()" aria-label="Filter by category">
+                            <option value="All" data-i18n="filterAllCategories">All Categories</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="catalog-meta">
+                    <span id="resultsCount" class="tabular-nums">Showing 0 parts</span>
+                    <span data-i18n="disclaimerText">Contact shop for live stock &amp; pricing</span>
+                </div>
+
+                <div class="parts-grid" id="productsGrid">
+                    <!-- Populated via script.js -->
+                </div>
+
+                <div class="empty-state hidden" id="noResultsCard">
+                    <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+                    <h3 data-i18n="noResultsTitle">Part not found in our online catalog.</h3>
+                    <p data-i18n="noResultsDesc">Contact us directly — we keep additional stock at our shop and can source most parts quickly.</p>
+                    <div class="empty-actions">
+                        <a href="tel:8790460012" class="btn btn-primary btn-sm">
+                            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                            <span data-i18n="callNow">Call Now</span>
+                        </a>
+                        <a href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                            <span data-i18n="whatsappUs">WhatsApp Us</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="tyres-showcase" id="branded-tyres">
+                    <div class="tyres-media">
+                        <img src="/src/assets/images/branded_tyres_clean_1798125125422.jpg" alt="MRF, CEAT, Apollo, and Bridgestone tyres on display" loading="lazy">
+                    </div>
+                    <div class="tyres-body">
+                        <span class="section-kicker light" data-i18n="tyresKicker">Tyres &amp; Tubes</span>
+                        <h3 data-i18n="tyresHeading">Leading Tyre Brands Available</h3>
+                        <p data-i18n="tyresDesc">Enquire for bike, scooter, car, and heavy-duty tractor tyres and inner tubes. Size availability and pricing are confirmed directly at the shop.</p>
+                        <div class="tyres-brand-list" aria-label="Featured tyre brands">
+                            <span>MRF</span>
+                            <span>CEAT</span>
+                            <span>Apollo</span>
+                            <span>Bridgestone</span>
+                        </div>
+                        <div>
+                            <a href="https://wa.me/918790460012?text=Hello%20Sai%20Srinivasa%20Automobiles%2C%20I%20would%20like%20to%20enquire%20about%20tyre%20availability." target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                <span data-i18n="tyresCta">Check Tyre Size</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="catalog-footer-row">
+                    <div class="catalog-help-strip">
+                        <div>
+                            <h3 data-i18n="cantFindTitle">Can't find your part?</h3>
+                            <p data-i18n="cantFindDesc">Call or message us on WhatsApp with your vehicle model and part name.</p>
+                        </div>
+                        <div class="catalog-help-actions">
+                            <a href="tel:8790460012" class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-phone" aria-hidden="true"></i>
+                                <span data-i18n="callNow">Call Now</span>
+                            </a>
+                            <a href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                <span data-i18n="whatsappUs">WhatsApp</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- REQUEST A SPARE PART / SERVICE -->
+        <section class="section section-dark" id="request-part">
+            <div class="container">
+                <div class="request-card">
+                    <div class="section-head center" style="margin-bottom: 0;">
+                        <span class="section-kicker light" data-i18n="reqKicker">Quick Enquiry</span>
+                        <h2 class="section-title" data-i18n="reqFormTitle">Request a Spare Part or Service</h2>
+                        <p class="section-subtitle" data-i18n="reqFormSub">Share your vehicle and part details. We will confirm availability via Call or WhatsApp.</p>
+                    </div>
+
+                    <form id="partRequestForm" class="request-form" onsubmit="handleFormSubmit(event)">
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="reqName" data-i18n="lblYourName">Your Name *</label>
+                                <input type="text" id="reqName" required placeholder="e.g. Ramesh Kumar">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqPhone" data-i18n="lblMobileNumber">Mobile Number *</label>
+                                <input type="tel" id="reqPhone" required placeholder="10-digit mobile number" pattern="[0-9]{10}" inputmode="numeric">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqVehicleType" data-i18n="lblVehicleType">Vehicle Type *</label>
+                                <select id="reqVehicleType" required>
+                                    <option value="Two Wheeler">Two Wheeler</option>
+                                    <option value="Four Wheeler">Four Wheeler (Spare Parts Only)</option>
+                                    <option value="Tractor">Tractor</option>
+                                </select>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqBrand" data-i18n="lblVehicleBrand">Vehicle Brand</label>
+                                <input type="text" id="reqBrand" placeholder="e.g. Hero, Maruti, Mahindra">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqModel" data-i18n="lblVehicleModel">Vehicle Model</label>
+                                <input type="text" id="reqModel" placeholder="e.g. Splendor, Swift, 575 DI">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqPartName" data-i18n="lblPartName">Part Name / Service Required *</label>
+                                <input type="text" id="reqPartName" required placeholder="e.g. Oil Filter / Brake Pads">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="reqQuantity" data-i18n="lblQuantity">Quantity</label>
+                                <input type="number" id="reqQuantity" value="1" min="1" max="50" inputmode="numeric">
+                            </div>
+
+                            <div class="form-field span-2">
+                                <label for="reqNotes" data-i18n="lblNotes">Additional Details</label>
+                                <textarea id="reqNotes" rows="3" placeholder="Any extra notes or specifications..."></textarea>
+                            </div>
+                        </div>
+
+                        <div class="form-submit">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                                <span data-i18n="btnSendPartRequest">Submit Request</span>
+                            </button>
+                            <p id="requestFeedback" class="request-feedback hidden" role="alert"></p>
+                        </div>
+                    </form>
+
+                    <div id="requestSuccessBox" class="request-success hidden">
+                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                        <h3 data-i18n="reqSuccessTitle">Request Received</h3>
+                        <p class="request-id-line tabular-nums">Reference ID: <span id="successReqId">#REQ-1001</span></p>
+                        <p data-i18n="reqSuccessMsg">Thank you. Our team has recorded your request and can confirm availability right away on WhatsApp or by phone.</p>
+                        <div class="request-success-actions">
+                            <a id="successWaLink" href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                                <span>Send on WhatsApp</span>
+                            </a>
+                            <button type="button" class="btn btn-ghost-dark btn-sm" onclick="resetRequestSuccessBox()">
+                                <span>Submit Another</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div>
+                    <div class="footer-brand">Sai Srinivasa Automobiles</div>
+                    <p class="footer-desc" data-i18n="footerDesc">
+                        Two-wheeler repair services, genuine four-wheeler spare parts, and complete tractor mechanical works at Nemali X Road, Madhira.
+                    </p>
+                </div>
+
+                <div class="footer-col">
+                    <h4 data-i18n="footerServices">Services</h4>
+                    <ul class="footer-links">
+                        <li><a href="index.html#services" data-i18n="card1Title">Two-Wheeler Repair</a></li>
+                        <li><a href="spare-parts.html?vehicle=Four+Wheeler" data-i18n="card2Title">Four-Wheeler Spare Parts</a></li>
+                        <li><a href="index.html#tractor-section" data-i18n="card3Title">Tractor Mechanical Works</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4 data-i18n="footerQuickLinks">Navigate</h4>
+                    <ul class="footer-links">
+                        <li><a href="index.html#home" data-i18n="navHome">Home</a></li>
+                        <li><a href="index.html#about" data-i18n="navAbout">About</a></li>
+                        <li><a href="index.html#services" data-i18n="navServices">Services</a></li>
+                        <li><a href="index.html#gallery" data-i18n="navGallery">Gallery</a></li>
+                        <li><a href="index.html#contact" data-i18n="navContact">Contact</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-col">
+                    <h4 data-i18n="footerContactInfo">Contact</h4>
+                    <div class="footer-contact-list tabular-nums">
+                        <a href="tel:8790460012">Call: 8790460012</a>
+                        <a href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer">WhatsApp: 8790460012</a>
+                        <span>Info only: 9949515518</span>
+                        <span>7:30 AM – 8:30 PM</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <span>&copy; 2026 Sai Srinivasa Automobiles</span>
+                <span>Nemali X Road, Madhira</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MOBILE BOTTOM NAVIGATION BAR -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile navigation">
+        <a href="index.html#home" class="bottom-nav-item">
+            <i class="fa-solid fa-house" aria-hidden="true"></i>
+            <span data-i18n="navHome">Home</span>
+        </a>
+        <a href="index.html#about" class="bottom-nav-item">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <span data-i18n="navAbout">About</span>
+        </a>
+        <a href="index.html#services" class="bottom-nav-item active">
+            <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
+            <span data-i18n="navServices">Services</span>
+        </a>
+        <a href="index.html#gallery" class="bottom-nav-item">
+            <i class="fa-solid fa-images" aria-hidden="true"></i>
+            <span data-i18n="navGallery">Gallery</span>
+        </a>
+        <a href="index.html#contact" class="bottom-nav-item">
+            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+            <span data-i18n="navContact">Contact</span>
+        </a>
+    </nav>
+
+    <!-- PERSISTENT FLOATING CONTACT DOCK (8790460012 ONLY) -->
+    <div class="floating-contact-dock" aria-label="Quick contact actions">
+        <a href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer" class="fab-btn fab-whatsapp" aria-label="Chat on WhatsApp 8790460012">
+            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+            <span class="fab-label" data-i18n="whatsappUs">WhatsApp</span>
+        </a>
+        <a href="tel:8790460012" class="fab-btn fab-call" aria-label="Call Now 8790460012">
+            <i class="fa-solid fa-phone" aria-hidden="true"></i>
+            <span class="fab-label" data-i18n="callNow">Call Now</span>
+        </a>
+    </div>
+
+    <!-- DESKTOP BACK TO TOP -->
+    <button type="button" id="backToTopBtn" class="back-to-top" onclick="scrollToTop()" aria-label="Back to top">
+        <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+    </button>
+
+    <!-- PART DETAILS MODAL -->
+    <div class="modal-overlay hidden" id="partModal" onclick="closePartModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <button type="button" class="modal-close" onclick="closePartModal()" aria-label="Close modal">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+            <div class="modal-body">
+                <div class="modal-img-wrap">
+                    <img id="modalPartImg" src="" alt="Spare part preview" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src=getVehicleSVG('part');">
+                </div>
+                <div class="modal-info">
+                    <span class="modal-kicker"><span id="modalVehicleBadge">Two Wheeler</span> · <span id="modalCategoryBadge">Brake</span></span>
+                    <h2 id="modalPartTitle" class="modal-title">Spare Part</h2>
+                    <div>
+                        <span class="modal-row-label" data-i18n="modalCompatible">Compatible Models</span>
+                        <p id="modalCompatibleText" class="modal-row-val">All standard models</p>
+                    </div>
+                    <div>
+                        <span class="modal-row-label" data-i18n="modalDesc">Description</span>
+                        <p id="modalDescText" class="modal-row-val"></p>
+                    </div>
+                    <div class="modal-split-row">
+                        <div>
+                            <span class="modal-row-label" data-i18n="modalPrice">Price</span>
+                            <strong class="price-val">Contact Shop</strong>
+                        </div>
+                        <div>
+                            <span class="modal-row-label" data-i18n="modalStatus">Availability</span>
+                            <strong id="modalAvailabilityBadge">Availability To Be Confirmed</strong>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" id="modalReqBtn" class="btn btn-primary btn-sm" onclick="requestFromModal()">
+                            <span data-i18n="btnRequestThisPart">Request Part</span>
+                        </button>
+                        <a id="modalWaBtn" href="https://wa.me/918790460012" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                            <span>WhatsApp</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-related hidden" id="modalRelatedSection">
+                <h3 class="modal-related-title" data-i18n="modalRelatedTitle">Related Spare Parts</h3>
+                <div class="related-grid" id="modalRelatedGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/pwa.js?v=5"></script>
+    <script src="/script.js?v=5"></script>
+</body>
+</html>

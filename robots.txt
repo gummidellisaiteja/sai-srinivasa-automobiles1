@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /spare-parts.html
+Disallow: /owner.html
+Disallow: /owner-login.html
+Disallow: /api/
