@@ -1,11 +1,16 @@
 /* ==========================================================================
-   SAI SRINIVASA AUTOMOBILES — PWA INSTALL, UPDATE, OFFLINE & STANDALONE UI
-   NOTE: Standalone detection is strictly a UI convenience. Real owner access
-   is ALWAYS enforced on the backend via Supabase username/password auth & RLS.
+   SAI SRINIVASA AUTOMOBILES — PUBLIC WEBSITE & INSTALLED PWA NAVIGATION
+   Behavior:
+     • Installed Android/iOS PWA (standalone): shows all 6 bottom nav items
+       including "Owner" (lock icon, aria-label="Owner Login") -> /owner-login.html.
+     • Normal Chrome/Safari browser website: shows ONLY 5 items (Home, About,
+       Services, Gallery, Contact) — Owner Login stays hidden.
+     • NO Install App banner, button, or automatic install prompt.
+   Security note: standalone detection is strictly a UI convenience. Real owner
+   access is ALWAYS enforced server-side via Supabase username/password auth.
    ========================================================================== */
 
 (function () {
-    let deferredInstallPrompt = null;
     let swRegistration = null;
     let recoveryApplied = false;
     let lastOrientationPortrait = null;
@@ -21,6 +26,23 @@
         );
     }
 
+    function detectLaunchSourceParam() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            if (params.get('source') === 'pwa') {
+                try {
+                    window.sessionStorage.setItem(ANDROID_APP_SESSION_KEY, '1');
+                } catch (_) {
+                    /* ignore storage restrictions */
+                }
+                return true;
+            }
+        } catch (_) {
+            /* ignore */
+        }
+        return false;
+    }
+
     function detectAndroidAppReferrer() {
         const ref = document.referrer || '';
         if (ref.startsWith('android-app://')) {
@@ -31,7 +53,7 @@
             }
             return true;
         }
-        // Preserve UI state only when navigating between pages inside the same Android app launch
+        // Preserve standalone UI state when navigating between pages inside the same app launch
         if (window.matchMedia && window.matchMedia('(display-mode: browser)').matches) {
             try {
                 if (ref && new URL(ref).origin === window.location.origin) {
@@ -54,17 +76,11 @@
         return (
             detectDisplayModeStandalone() ||
             window.navigator.standalone === true ||
+            detectLaunchSourceParam() ||
             detectAndroidAppReferrer()
         );
     }
 
-    function isIOSDevice() {
-        return /iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
-    }
-
-    // Detects a real portrait touch phone whose installed Android PWA viewport
-    // was forced to >= 900px (e.g. Chrome's "Desktop site" setting persisted on WebAPK).
-    // Never triggers on normal Chrome mobile, AI Studio preview, tablets, or desktops.
     function shouldRecoverPhoneViewport(rawWidth, rawHeight) {
         if (!isStandaloneMode()) return false;
         if (rawWidth < 900) return false;
@@ -91,13 +107,11 @@
             return;
         }
 
-        // Prevent double-scaling loops if Chrome changes innerWidth after CSS zoom is applied
         if (recoveryApplied && !forceRecalc && lastOrientationPortrait === isPortraitNow) {
             return;
         }
 
-        const wasApplied = recoveryApplied;
-        if (wasApplied) {
+        if (recoveryApplied) {
             root.classList.remove('pwa-phone-desktop-recovery');
             root.style.removeProperty('--pwa-recovery-zoom');
             recoveryApplied = false;
@@ -120,8 +134,8 @@
         }
     }
 
-    // Reveal Owner nav item ONLY inside installed standalone PWA mobile bottom nav.
-    // This does NOT grant any access — owner pages independently verify Supabase username/password auth.
+    // Show the 6th "Owner" item (lock icon, aria-label="Owner Login") ONLY in installed PWA mode.
+    // Reuses the single #mobileBottomNav bar — never creates a duplicate navigation bar.
     function applyStandaloneNavUI() {
         const standalone = isStandaloneMode();
         document.documentElement.classList.toggle('is-pwa-standalone', standalone);
@@ -133,86 +147,32 @@
 
         const bottomNav = document.getElementById('mobileBottomNav');
         if (bottomNav) {
-            const ownerNavItem = document.getElementById('pwaOwnerNavItem');
-            if (standalone && !ownerNavItem) {
-                const link = document.createElement('a');
-                link.id = 'pwaOwnerNavItem';
-                link.href = '/owner-login.html';
-                link.className = 'bottom-nav-item bottom-nav-owner';
-                link.setAttribute('aria-label', 'Owner Login');
-                link.setAttribute('title', 'Owner Login');
-                link.innerHTML = '<i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>Owner</span>';
-                bottomNav.appendChild(link);
+            const existingOwnerItem = document.getElementById('pwaOwnerNavItem');
+            if (standalone) {
+                if (!existingOwnerItem) {
+                    const link = document.createElement('a');
+                    link.id = 'pwaOwnerNavItem';
+                    link.href = '/owner-login.html';
+                    link.className = 'bottom-nav-item bottom-nav-owner';
+                    link.setAttribute('aria-label', 'Owner Login');
+                    link.setAttribute('title', 'Owner Login');
+                    link.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i><span>Owner</span>';
+                    bottomNav.appendChild(link);
+                } else {
+                    const icon = existingOwnerItem.querySelector('i');
+                    if (icon) icon.className = 'fa-solid fa-lock';
+                    existingOwnerItem.href = '/owner-login.html';
+                    existingOwnerItem.setAttribute('aria-label', 'Owner Login');
+                    existingOwnerItem.setAttribute('title', 'Owner Login');
+                }
                 bottomNav.classList.add('has-owner-item');
-            } else if (!standalone && ownerNavItem) {
-                ownerNavItem.remove();
+            } else {
+                if (existingOwnerItem) existingOwnerItem.remove();
                 bottomNav.classList.remove('has-owner-item');
             }
         }
 
-        updateInstallButtons();
-    }
-
-    function updateInstallButtons() {
-        const standalone = isStandaloneMode();
-        const canInstall = Boolean(deferredInstallPrompt) || isIOSDevice();
-        document.querySelectorAll('[data-pwa-install-btn]').forEach((btn) => {
-            if (standalone || !canInstall) {
-                btn.classList.add('hidden');
-            } else {
-                btn.classList.remove('hidden');
-            }
-        });
-    }
-
-    function showIOSInstallModal() {
-        let modal = document.getElementById('pwaIosModal');
-        if (!modal) {
-            modal = document.createElement('div');
-            modal.id = 'pwaIosModal';
-            modal.className = 'modal-overlay';
-            modal.innerHTML = `
-                <div class="modal-card pwa-ios-card" onclick="event.stopPropagation()">
-                    <button type="button" class="modal-close" id="pwaIosCloseBtn" aria-label="Close">
-                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                    </button>
-                    <div class="pwa-ios-body">
-                        <img src="/icons/pwa-192x192.png" alt="Sai Srinivasa Automobiles" class="pwa-ios-icon">
-                        <h3>Install App on iPhone / iPad</h3>
-                        <ol class="pwa-ios-steps">
-                            <li>Tap the <strong>Share</strong> button in Safari.</li>
-                            <li>Scroll down and choose <strong>Add to Home Screen</strong>.</li>
-                            <li>Tap <strong>Add</strong> to launch in app mode.</li>
-                        </ol>
-                        <button type="button" class="btn btn-primary btn-sm" id="pwaIosDoneBtn" style="width:100%;">Got It</button>
-                    </div>
-                </div>
-            `;
-            modal.addEventListener('click', () => modal.classList.add('hidden'));
-            document.body.appendChild(modal);
-            modal.querySelector('#pwaIosCloseBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
-            modal.querySelector('#pwaIosDoneBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
-        }
-        modal.classList.remove('hidden');
-    }
-
-    async function handleInstallClick() {
-        if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            try {
-                const { outcome } = await deferredInstallPrompt.userChoice;
-                if (outcome === 'accepted') {
-                    deferredInstallPrompt = null;
-                    updateInstallButtons();
-                }
-            } catch (_) {
-                /* ignore user cancel errors */
-            }
-            return;
-        }
-        if (isIOSDevice()) {
-            showIOSInstallModal();
-        }
+        document.querySelectorAll('[data-pwa-install-btn]').forEach((btn) => btn.remove());
     }
 
     function updateOfflineBanner() {
@@ -233,25 +193,6 @@
         }
     }
 
-    function showUpdateToast(waitingWorker) {
-        if (!document.body || document.getElementById('pwaUpdateToast')) return;
-        const toast = document.createElement('div');
-        toast.id = 'pwaUpdateToast';
-        toast.className = 'pwa-update-toast';
-        toast.innerHTML = `
-            <span>New version available</span>
-            <button type="button" class="btn btn-primary btn-sm" id="pwaReloadBtn">Update</button>
-        `;
-        document.body.appendChild(toast);
-        toast.querySelector('#pwaReloadBtn')?.addEventListener('click', () => {
-            if (waitingWorker) {
-                waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-            } else {
-                window.location.reload();
-            }
-        });
-    }
-
     function checkServiceWorkerUpdate() {
         if (swRegistration && typeof swRegistration.update === 'function') {
             swRegistration.update().catch(() => {});
@@ -265,16 +206,6 @@
                 .then((reg) => {
                     swRegistration = reg;
                     reg.update().catch(() => {});
-                    if (reg.waiting) showUpdateToast(reg.waiting);
-                    reg.addEventListener('updatefound', () => {
-                        const newWorker = reg.installing;
-                        if (!newWorker) return;
-                        newWorker.addEventListener('statechange', () => {
-                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                showUpdateToast(newWorker);
-                            }
-                        });
-                    });
                 })
                 .catch(() => {
                     /* ignore SW registration issues in restricted environments */
@@ -291,23 +222,19 @@
 
     function bindDisplayModeListeners() {
         if (!window.matchMedia) return;
-        ['(display-mode: standalone)', '(display-mode: minimal-ui)', '(display-mode: fullscreen)', '(display-mode: window-controls-overlay)'].forEach((query) => {
+        [
+            '(display-mode: standalone)',
+            '(display-mode: minimal-ui)',
+            '(display-mode: fullscreen)',
+            '(display-mode: window-controls-overlay)'
+        ].forEach((query) => {
             const mq = window.matchMedia(query);
             if (mq.addEventListener) mq.addEventListener('change', applyStandaloneNavUI);
             else if (mq.addListener) mq.addListener(applyStandaloneNavUI);
         });
     }
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        updateInstallButtons();
-    });
-
-    window.addEventListener('appinstalled', () => {
-        deferredInstallPrompt = null;
-        applyStandaloneNavUI();
-    });
+    bindDisplayModeListeners();
 
     window.addEventListener('online', updateOfflineBanner);
     window.addEventListener('offline', updateOfflineBanner);
@@ -325,16 +252,10 @@
         }
     });
 
-    bindDisplayModeListeners();
-
-    // Run immediately when script executes at the bottom of <body> so Owner tab appears
-    // and standalone phone desktop-viewport recovery runs without flash or delay.
+    // Run immediately at end of <body> so there is no flicker in installed PWA mode
     applyStandaloneNavUI();
 
     document.addEventListener('DOMContentLoaded', () => {
-        document.querySelectorAll('[data-pwa-install-btn]').forEach((btn) => {
-            btn.addEventListener('click', handleInstallClick);
-        });
         applyStandaloneNavUI();
         updateOfflineBanner();
         registerServiceWorker();
@@ -343,7 +264,6 @@
     window.SaiPWA = {
         isStandalone: isStandaloneMode,
         isPhoneRecoveryActive: () => recoveryApplied,
-        triggerInstall: handleInstallClick,
         getRegistration: () => swRegistration
     };
 })();

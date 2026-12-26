@@ -4,21 +4,30 @@
    Network-first for HTML, CSS, JS, and manifest so installed PWAs stay fresh.
    ========================================================================== */
 
-const CACHE_VERSION = 'sai-auto-public-v5';
+const CACHE_VERSION = 'sai-auto-public-v9';
 const PRECACHE_ASSETS = [
   '/',
+  '/?source=pwa',
   '/index.html',
   '/spare-parts.html',
   '/style.css',
-  '/style.css?v=5',
+  '/style.css?v=9',
   '/script.js',
-  '/script.js?v=5',
+  '/script.js?v=9',
   '/pwa.js',
-  '/pwa.js?v=5',
+  '/pwa.js?v=9',
   '/manifest.json',
-  '/icons/pwa-192x192.png',
-  '/icons/pwa-512x512.png',
-  '/icons/apple-touch-icon.png'
+  '/manifest.json?v=9',
+  '/favicon.ico',
+  '/icons/pwa-192x192.png?v=9',
+  '/icons/pwa-512x512.png?v=9',
+  '/icons/pwa-maskable-512x512.png?v=9',
+  '/icons/apple-touch-icon.png?v=9',
+  '/src/assets/images/hero_all_vehicles_1798125100050.jpg',
+  '/src/assets/images/hero_motorcycle_workshop_1798122714736.jpg',
+  '/src/assets/images/hero_tractor_workshop_1798122717303.jpg',
+  '/src/assets/images/hero_car_spares_1798122714815.jpg',
+  '/src/assets/images/parts_drivetrain_engine_1798122718336.jpg'
 ];
 
 const NEVER_CACHE_PATHS = [

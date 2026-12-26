@@ -74,7 +74,7 @@ app.use((req, res, next) => {
     const reqPath = (req.path || '').toLowerCase();
     const blockedPrefixes = [
         '/config/', '/routes/', '/middleware/', '/backups/',
-        '/database/', '/supabase/', '/node_modules/', '/.env', '/.git'
+        '/database/', '/supabase/', '/android-owner-app/', '/node_modules/', '/.env', '/.git'
     ];
     const blockedExact = new Set([
         '/server.js', '/package.json', '/package-lock.json', '/.env', '/.env.example',
@@ -93,6 +93,16 @@ app.get('/vendor/supabase.js', (_req, res) => {
 
 // Apply no-store / noindex headers before static serving for owner assets
 app.use(['/owner', '/owner.html', '/owner-login', '/owner-login.html', '/owner.js', '/owner.css'], applyPrivateOwnerHeaders);
+
+// Serve validated owner-uploaded spare part images safely
+app.use('/uploads/parts', express.static(path.join(__dirname, 'uploads', 'parts'), {
+    dotfiles: 'deny',
+    index: false,
+    setHeaders(res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+}));
 
 // Serve static frontend files from project root
 app.use(express.static(path.join(__dirname), {

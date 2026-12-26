@@ -1,10 +1,11 @@
 /* ============================================================================
-   SAI SRINIVASA AUTOMOBILES — OWNER MANAGEMENT SPA (USERNAME & PASSWORD)
+   SAI SRINIVASA AUTOMOBILES — OWNER MANAGEMENT SPA (MOBILE-FIRST)
    Security Design:
      • Single authorized owner account: RamBabu.
      • Supabase Auth (Email/Password) with server-side username mapping.
      • NO Phone OTP, NO SMS, NO public signup, NO extra owner accounts.
      • Session tokens live strictly in JS memory (never localStorage/sessionStorage).
+     • Only the non-sensitive UI theme preference is stored in localStorage ('sai_owner_theme').
      • Every /api/owner/* call sends Authorization: Bearer <token>.
      • All rendered text is escaped via escapeHtml() to prevent XSS.
 ============================================================================ */
@@ -12,10 +13,21 @@
 (function () {
     'use strict';
 
+    const THEME_STORAGE_KEY = 'sai_owner_theme';
     const root = document.getElementById('owner-app-root');
 
-    // Strictly in-memory session state — NEVER written to localStorage or sessionStorage
+    function readInitialTheme() {
+        try {
+            const saved = localStorage.getItem(THEME_STORAGE_KEY);
+            return saved === 'light' ? 'light' : 'dark';
+        } catch {
+            return 'dark';
+        }
+    }
+
+    // Strictly in-memory session state — auth tokens NEVER written to localStorage or sessionStorage
     const state = {
+        theme: readInitialTheme(),
         status: null,
         accessToken: null,
         refreshToken: null,
@@ -29,6 +41,7 @@
         recoveryToken: null,
         overview: null,
         parts: [],
+        catalogSource: 'catalog',
         categories: [],
         customers: [],
         payments: [],
@@ -36,6 +49,7 @@
         filters: {
             partSearch: '',
             partVehicle: 'All',
+            partCategory: 'All',
             customerSearch: '',
             paymentSearch: '',
             requestSearch: '',
@@ -43,6 +57,116 @@
         }
     };
 
+    /* ========================================================================
+       OWNER-ONLY THEME (DARK DEFAULT / LIGHT MODE)
+       Isolated to owner.html & owner-login.html via data-owner-theme.
+    ======================================================================== */
+    function applyTheme(theme) {
+        const next = theme === 'light' ? 'light' : 'dark';
+        state.theme = next;
+        document.documentElement.setAttribute('data-owner-theme', next);
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+            meta.setAttribute('content', next === 'light' ? '#f3f5f9' : '#080a0d');
+        }
+        try {
+            localStorage.setItem(THEME_STORAGE_KEY, next);
+        } catch { /* ignore storage restrictions */ }
+
+        document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+            const isLight = next === 'light';
+            btn.setAttribute('aria-label', isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+            btn.setAttribute('title', isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+            btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+            const icon = btn.querySelector('i');
+            if (icon) {
+                icon.className = isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
+            }
+            const label = btn.querySelector('.theme-label');
+            if (label) {
+                label.textContent = isLight ? 'Dark' : 'Light';
+            }
+        });
+
+        document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+            const active = btn.dataset.setTheme === next;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    function toggleTheme() {
+        applyTheme(state.theme === 'light' ? 'dark' : 'light');
+    }
+
+    function renderThemeToggleBtn() {
+        const isLight = state.theme === 'light';
+        return `
+            <button
+                type="button"
+                class="theme-toggle-btn"
+                id="btn-theme-toggle"
+                data-theme-toggle
+                aria-label="${isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}"
+                aria-pressed="${isLight ? 'true' : 'false'}"
+                title="${isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}"
+            >
+                <i class="fa-solid ${isLight ? 'fa-moon' : 'fa-sun'}"></i>
+                <span class="theme-label">${isLight ? 'Dark' : 'Light'}</span>
+            </button>
+        `;
+    }
+
+    function bindThemeControls(scope = document) {
+        scope.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+            btn.addEventListener('click', toggleTheme);
+        });
+        scope.querySelectorAll('[data-set-theme]').forEach((btn) => {
+            btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+        });
+    }
+
+    function bindAuthInputFocusScroll(scope = document) {
+        scope.querySelectorAll('.auth-card input').forEach((input) => {
+            input.addEventListener('focus', () => {
+                setTimeout(() => {
+                    try {
+                        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } catch { /* ignore older WebViews */ }
+                }, 260);
+            });
+        });
+    }
+
+    /* ========================================================================
+       PHONE FORCED-DESKTOP VIEWPORT RECOVERY (OWNER DASHBOARD ONLY)
+       Ensures Android phones always render the dedicated mobile layout even
+       if Chrome "Desktop site" or WebView wide-viewport mode is enabled.
+    ======================================================================== */
+    function applyOwnerPhoneRecovery() {
+        try {
+            const vw = window.innerWidth || 0;
+            const sw = window.screen ? Math.min(window.screen.width || 0, window.screen.height || 0) : 0;
+            const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+            const isPortraitPhone = window.screen && window.screen.height > window.screen.width * 1.15 && sw > 0 && sw <= 600;
+            const forcedDesktopOnPhone = isTouch && vw >= 900 && ((sw > 0 && sw < 600) || isPortraitPhone);
+            const html = document.documentElement;
+
+            if (forcedDesktopOnPhone) {
+                const targetWidth = Math.max(360, Math.min(sw || 390, 460));
+                const zoomVal = Math.max(1.0, Math.min(2.8, vw / targetWidth));
+                html.style.setProperty('--owner-recovery-zoom', zoomVal.toFixed(3));
+                html.classList.add('owner-phone-recovery');
+            } else {
+                html.style.removeProperty('--owner-recovery-zoom');
+                html.classList.remove('owner-phone-recovery');
+            }
+        } catch { /* ignore */ }
+    }
+
+    /* ========================================================================
+       HELPERS
+    ======================================================================== */
     function escapeHtml(value) {
         return String(value ?? '')
             .replace(/&/g, '&amp;')
@@ -78,6 +202,44 @@
         } catch {
             return escapeHtml(val);
         }
+    }
+
+    function getAvailabilityBadgeClass(av) {
+        if (av === 'Available') return 'green';
+        if (av === 'Out of Stock') return 'red';
+        return 'amber';
+    }
+
+    function getRequestBadgeClass(status) {
+        if (status === 'Pending') return 'amber';
+        if (status === 'Completed' || status === 'Available') return 'green';
+        if (status === 'Not Available' || status === 'Cancelled') return 'red';
+        return 'blue';
+    }
+
+    function renderThumbHtml(imageUrl, altText, extraClass = '') {
+        const safeImg = sanitizeUrl(imageUrl);
+        if (safeImg) {
+            return `<img class="thumb ${extraClass}" src="${escapeHtml(safeImg)}" alt="${escapeHtml(altText)}" loading="lazy" />`;
+        }
+        return `<div class="thumb ${extraClass} thumb-placeholder" aria-hidden="true"><i class="fa-solid fa-gears"></i></div>`;
+    }
+
+    function getUniqueCategoryNames() {
+        const seen = new Set();
+        const names = [];
+        const add = (n) => {
+            const cleaned = String(n || '').trim();
+            if (!cleaned) return;
+            const key = cleaned.toLowerCase();
+            if (!seen.has(key)) {
+                seen.add(key);
+                names.push(cleaned);
+            }
+        };
+        (state.categories || []).forEach((c) => add(c.name));
+        (state.parts || []).forEach((p) => add(p.category));
+        return names.sort((a, b) => a.localeCompare(b));
     }
 
     let toastTimer = null;
@@ -157,7 +319,7 @@
     }
 
     /* ========================================================================
-       MODALS (Add/Edit Part, Add/Edit Customer, Customer History, Payment, Correction, Delete Confirm)
+       MODALS
     ======================================================================== */
     function closeModal() {
         const m = document.querySelector('.modal-backdrop');
@@ -197,12 +359,15 @@
         root.innerHTML = `
             <div class="auth-screen">
                 <div class="auth-card">
-                    <div class="auth-brand">
-                        <div class="auth-logo"><i class="fa-solid fa-screwdriver-wrench"></i></div>
-                        <div>
-                            <h1>Sai Srinivasa Automobiles</h1>
-                            <p>Owner Management • Setup Required</p>
+                    <div class="auth-row-between" style="margin-bottom:1rem;">
+                        <div class="auth-brand" style="margin-bottom:0;">
+                            <div class="auth-logo"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                            <div>
+                                <h1>Sai Srinivasa Automobiles</h1>
+                                <p>Owner Management • Setup Required</p>
+                            </div>
                         </div>
+                        ${renderThemeToggleBtn()}
                     </div>
 
                     <div class="auth-badge warning">
@@ -212,7 +377,7 @@
 
                     <h2 class="auth-title">Connect Supabase to Activate Owner Sign In</h2>
                     <p class="auth-subtitle">
-                        This console protects RamBabu's single owner account using Supabase Auth email/password authentication with server-side username mapping. Sign-in stays safely locked until the required server credentials are configured.
+                        This console protects RamBabu's single owner account using Supabase Auth email/password authentication with the publishable key and server-side username mapping. No service-role key or extra database tables are required for sign-in.
                     </p>
 
                     ${missing.length ? `
@@ -234,13 +399,14 @@
                     </button>
 
                     <div class="auth-footer">
-                        <span>Single Owner • Supabase Free Plan</span>
+                        <span>Single Owner • Supabase Auth</span>
                         <a href="/"><i class="fa-solid fa-arrow-left"></i> Public Site</a>
                     </div>
                 </div>
             </div>
         `;
 
+        bindThemeControls(root);
         document.getElementById('btn-recheck-status').addEventListener('click', init);
     }
 
@@ -277,12 +443,15 @@
             root.innerHTML = `
                 <div class="auth-screen">
                     <div class="auth-card">
-                        <div class="auth-brand">
-                            <div class="auth-logo"><i class="fa-solid fa-key"></i></div>
-                            <div>
-                                <h1>Sai Srinivasa Automobiles</h1>
-                                <p>Private Owner Account Recovery</p>
+                        <div class="auth-row-between" style="margin-bottom:1rem;">
+                            <div class="auth-brand" style="margin-bottom:0;">
+                                <div class="auth-logo"><i class="fa-solid fa-key"></i></div>
+                                <div>
+                                    <h1>Sai Srinivasa Automobiles</h1>
+                                    <p>Private Owner Account Recovery</p>
+                                </div>
                             </div>
+                            ${renderThemeToggleBtn()}
                         </div>
 
                         <div class="auth-badge">
@@ -326,6 +495,7 @@
                 </div>
             `;
 
+            bindThemeControls(root);
             document.getElementById('btn-back-to-login').addEventListener('click', () => {
                 state.authView = 'login';
                 state.authMessage = null;
@@ -364,12 +534,15 @@
             root.innerHTML = `
                 <div class="auth-screen">
                     <div class="auth-card">
-                        <div class="auth-brand">
-                            <div class="auth-logo"><i class="fa-solid fa-lock-open"></i></div>
-                            <div>
-                                <h1>Sai Srinivasa Automobiles</h1>
-                                <p>Complete Password Reset</p>
+                        <div class="auth-row-between" style="margin-bottom:1rem;">
+                            <div class="auth-brand" style="margin-bottom:0;">
+                                <div class="auth-logo"><i class="fa-solid fa-lock-open"></i></div>
+                                <div>
+                                    <h1>Sai Srinivasa Automobiles</h1>
+                                    <p>Complete Password Reset</p>
+                                </div>
                             </div>
+                            ${renderThemeToggleBtn()}
                         </div>
 
                         <h2 class="auth-title">Set a New Password</h2>
@@ -410,6 +583,7 @@
                 </div>
             `;
 
+            bindThemeControls(root);
             bindPasswordToggles(root);
 
             document.getElementById('btn-cancel-recovery').addEventListener('click', () => {
@@ -465,12 +639,15 @@
         root.innerHTML = `
             <div class="auth-screen">
                 <div class="auth-card">
-                    <div class="auth-brand">
-                        <div class="auth-logo"><i class="fa-solid fa-shield-halved"></i></div>
-                        <div>
-                            <h1>Sai Srinivasa Automobiles</h1>
-                            <p>Private Owner Console</p>
+                    <div class="auth-row-between" style="margin-bottom:1rem;">
+                        <div class="auth-brand" style="margin-bottom:0;">
+                            <div class="auth-logo"><i class="fa-solid fa-shield-halved"></i></div>
+                            <div>
+                                <h1>Sai Srinivasa Automobiles</h1>
+                                <p>Private Owner Console</p>
+                            </div>
                         </div>
+                        ${renderThemeToggleBtn()}
                     </div>
 
                     <div class="auth-badge">
@@ -540,7 +717,9 @@
             </div>
         `;
 
+        bindThemeControls(root);
         bindPasswordToggles(root);
+        bindAuthInputFocusScroll(root);
 
         document.getElementById('btn-forgot-password').addEventListener('click', () => {
             const currentUser = document.getElementById('owner-username-input').value.trim();
@@ -597,19 +776,21 @@
                 const res = await apiFetch('/api/owner/overview');
                 state.overview = res;
             } else if (state.activeTab === 'parts') {
+                const params = new URLSearchParams({
+                    vehicle: state.filters.partVehicle || 'All',
+                    category: state.filters.partCategory || 'All',
+                    search: state.filters.partSearch || ''
+                });
                 const [partsRes, catRes] = await Promise.all([
-                    apiFetch(`/api/owner/parts?vehicle=${encodeURIComponent(state.filters.partVehicle)}&search=${encodeURIComponent(state.filters.partSearch)}`),
+                    apiFetch(`/api/owner/parts?${params.toString()}`),
                     apiFetch('/api/owner/categories')
                 ]);
                 state.parts = partsRes.data || [];
+                state.catalogSource = partsRes.catalogSource || 'catalog';
                 state.categories = catRes.data || [];
             } else if (state.activeTab === 'payments') {
-                const [payRes, custRes] = await Promise.all([
-                    apiFetch(`/api/owner/payments?search=${encodeURIComponent(state.filters.paymentSearch)}`),
-                    apiFetch('/api/owner/customers')
-                ]);
-                state.payments = payRes.data || [];
-                state.customers = custRes.data || [];
+                // Payments section is currently Coming Soon — no fake records or unnecessary calls.
+                return;
             } else if (state.activeTab === 'customers') {
                 const res = await apiFetch(`/api/owner/customers?search=${encodeURIComponent(state.filters.customerSearch)}`);
                 state.customers = res.data || [];
@@ -631,6 +812,7 @@
         state.activeTab = tab;
         await loadActiveTabData();
         render();
+        window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
     /* ========================================================================
@@ -640,23 +822,42 @@
         const m = (state.overview && state.overview.metrics) || {};
         const recentPayments = (state.overview && state.overview.recentPayments) || [];
         const recentRequests = (state.overview && state.overview.recentRequests) || [];
+        const dbNotice = state.overview && state.overview.dbNotInitialized
+            ? `<div class="auth-alert info">
+                   <i class="fa-solid fa-circle-info"></i>
+                   <span>Spare parts and customer inquiries are connected to your live website catalog. Optional Customers and Payments tables are not enabled yet.</span>
+               </div>`
+            : '';
 
         return `
+            ${dbNotice}
             <div class="metrics-grid">
                 <div class="metric-card">
-                    <div class="metric-label">Active Spare Parts</div>
+                    <div class="metric-top">
+                        <div class="metric-label">Active Spare Parts</div>
+                        <div class="metric-icon"><i class="fa-solid fa-gears"></i></div>
+                    </div>
                     <div class="metric-value">${Number(m.totalActiveParts || 0)}</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">Pending Requests</div>
-                    <div class="metric-value" style="color:${Number(m.pendingRequests || 0) > 0 ? '#fcd34d' : 'inherit'};">${Number(m.pendingRequests || 0)}</div>
+                    <div class="metric-top">
+                        <div class="metric-label">Pending Requests</div>
+                        <div class="metric-icon"><i class="fa-solid fa-inbox"></i></div>
+                    </div>
+                    <div class="metric-value" style="color:${Number(m.pendingRequests || 0) > 0 ? 'var(--ow-amber-text)' : 'var(--ow-text)'};">${Number(m.pendingRequests || 0)}</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">Recorded Payments</div>
-                    <div class="metric-value" style="color:#86efac;">${formatCurrency(m.totalRecordedPayments || 0)}</div>
+                    <div class="metric-top">
+                        <div class="metric-label">Recorded Payments</div>
+                        <div class="metric-icon"><i class="fa-solid fa-receipt"></i></div>
+                    </div>
+                    <div class="metric-value" style="color:var(--ow-green-text);">${formatCurrency(m.totalRecordedPayments || 0)}</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">Saved Customers</div>
+                    <div class="metric-top">
+                        <div class="metric-label">Saved Customers</div>
+                        <div class="metric-icon"><i class="fa-solid fa-users"></i></div>
+                    </div>
                     <div class="metric-value">${Number(m.totalCustomers || 0)}</div>
                 </div>
             </div>
@@ -665,11 +866,27 @@
                 <div class="panel">
                     <div class="panel-head">
                         <h2>Recent Offline Payments</h2>
-                        <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="payments">View All</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="payments">Payments</button>
                     </div>
                     ${recentPayments.length === 0 ? `<div class="empty-state">No offline payments recorded yet.</div>` : `
-                        <div class="table-wrap">
-                            <table style="min-width:340px;">
+                        <div class="mobile-card-list">
+                            ${recentPayments.map((p) => `
+                                <div class="item-card">
+                                    <div class="item-card-footer" style="border-top:none;padding-top:0;">
+                                        <div>
+                                            <div class="item-card-title">${escapeHtml(p.customer_name)}</div>
+                                            <div class="item-card-sub">${escapeHtml(p.payment_method)} • ${formatDate(p.payment_date)}</div>
+                                        </div>
+                                        <div style="text-align:right;">
+                                            <strong>${formatCurrency(p.amount)}</strong>
+                                            ${p.status === 'Voided' ? `<div><span class="badge red">Voided</span></div>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="desktop-table-wrap">
+                            <table>
                                 <thead><tr><th>Customer</th><th>Amount</th><th>Date</th></tr></thead>
                                 <tbody>
                                     ${recentPayments.map((p) => `
@@ -691,15 +908,32 @@
                         <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="requests">Manage</button>
                     </div>
                     ${recentRequests.length === 0 ? `<div class="empty-state">No customer inquiries yet.</div>` : `
-                        <div class="table-wrap">
-                            <table style="min-width:340px;">
+                        <div class="mobile-card-list">
+                            ${recentRequests.map((r) => `
+                                <div class="item-card">
+                                    <div class="item-card-footer" style="border-top:none;padding-top:0;">
+                                        <div style="min-width:0;">
+                                            <div class="item-card-title">${escapeHtml(r.customer_name)}</div>
+                                            <div class="item-card-sub">${escapeHtml(r.mobile_number)}</div>
+                                        </div>
+                                        <span class="badge ${getRequestBadgeClass(r.status)}">${escapeHtml(r.status)}</span>
+                                    </div>
+                                    <div class="item-card-desc">
+                                        <strong>${escapeHtml(r.part_name)}</strong>
+                                        <span class="muted"> • ${escapeHtml(r.vehicle_type)}</span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="desktop-table-wrap">
+                            <table>
                                 <thead><tr><th>Customer</th><th>Part</th><th>Status</th></tr></thead>
                                 <tbody>
                                     ${recentRequests.map((r) => `
                                         <tr>
                                             <td><strong>${escapeHtml(r.customer_name)}</strong><div class="muted">${escapeHtml(r.mobile_number)}</div></td>
                                             <td>${escapeHtml(r.part_name)}<div class="muted">${escapeHtml(r.vehicle_type)}</div></td>
-                                            <td><span class="badge ${r.status === 'Pending' ? 'amber' : r.status === 'Completed' ? 'green' : 'blue'}">${escapeHtml(r.status)}</span></td>
+                                            <td><span class="badge ${getRequestBadgeClass(r.status)}">${escapeHtml(r.status)}</span></td>
                                         </tr>
                                     `).join('')}
                                 </tbody>
@@ -712,21 +946,25 @@
     }
 
     function renderPartsTab() {
+        const categoryNames = getUniqueCategoryNames();
+        const activeCategory = state.filters.partCategory || 'All';
+        const hasFilters = Boolean(state.filters.partSearch) || state.filters.partVehicle !== 'All' || activeCategory !== 'All';
+
         return `
             <div class="panel">
                 <div class="panel-head">
-                    <h2>Categories</h2>
+                    <h2>Categories (${categoryNames.length})</h2>
                     <button type="button" class="btn btn-secondary btn-sm" id="btn-add-category">
                         <i class="fa-solid fa-plus"></i> Add Category
                     </button>
                 </div>
                 ${state.categories.length === 0
-                    ? `<div class="muted">No custom categories added yet. Categories help organize spare parts by vehicle type.</div>`
+                    ? `<div class="muted">Categories appear automatically from your spare parts catalog.</div>`
                     : `<div class="cat-chips">
                         ${state.categories.map((c) => `
                             <span class="cat-chip">
                                 <span><strong>${escapeHtml(c.name)}</strong> <span class="muted">(${escapeHtml(c.vehicle_type)})</span></span>
-                                <button type="button" data-del-category="${escapeHtml(c.id)}" aria-label="Delete category"><i class="fa-solid fa-xmark"></i></button>
+                                ${c.derived ? '' : `<button type="button" data-del-category="${escapeHtml(c.id)}" aria-label="Delete category"><i class="fa-solid fa-xmark"></i></button>`}
                             </span>
                         `).join('')}
                     </div>`}
@@ -734,105 +972,138 @@
 
             <div class="panel">
                 <div class="panel-head">
-                    <h2>Spare Parts Inventory (${state.parts.length})</h2>
+                    <h2>Spare Parts (${state.parts.length})</h2>
                     <button type="button" class="btn btn-primary btn-sm" id="btn-add-part">
-                        <i class="fa-solid fa-plus"></i> Add Spare Part
+                        <i class="fa-solid fa-plus"></i> Add Part
                     </button>
                 </div>
 
                 <div class="toolbar">
-                    <input type="search" id="parts-search" placeholder="Search part name, model, category..." value="${escapeHtml(state.filters.partSearch)}" />
-                    <select id="parts-vehicle">
-                        <option value="All" ${state.filters.partVehicle === 'All' ? 'selected' : ''}>All Vehicles</option>
-                        <option value="Two Wheeler" ${state.filters.partVehicle === 'Two Wheeler' ? 'selected' : ''}>Two Wheeler</option>
-                        <option value="Four Wheeler" ${state.filters.partVehicle === 'Four Wheeler' ? 'selected' : ''}>Four Wheeler</option>
-                        <option value="Tractor" ${state.filters.partVehicle === 'Tractor' ? 'selected' : ''}>Tractor</option>
-                    </select>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-filter-parts">Filter</button>
+                    <input type="search" id="parts-search" placeholder="Search part name, Telugu name, model..." value="${escapeHtml(state.filters.partSearch)}" />
+                    <div class="toolbar-row">
+                        <select id="parts-vehicle" aria-label="Filter by vehicle type">
+                            <option value="All" ${state.filters.partVehicle === 'All' ? 'selected' : ''}>All Vehicles</option>
+                            <option value="Two Wheeler" ${state.filters.partVehicle === 'Two Wheeler' ? 'selected' : ''}>Two Wheeler</option>
+                            <option value="Four Wheeler" ${state.filters.partVehicle === 'Four Wheeler' ? 'selected' : ''}>Four Wheeler</option>
+                            <option value="Tractor" ${state.filters.partVehicle === 'Tractor' ? 'selected' : ''}>Tractor</option>
+                        </select>
+                        <select id="parts-category" aria-label="Filter by category">
+                            <option value="All" ${activeCategory === 'All' ? 'selected' : ''}>All Categories</option>
+                            ${categoryNames.map((cat) => `<option value="${escapeHtml(cat)}" ${activeCategory.toLowerCase() === cat.toLowerCase() ? 'selected' : ''}>${escapeHtml(cat)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="row-actions">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-filter-parts">
+                            <i class="fa-solid fa-filter"></i> Filter
+                        </button>
+                        ${hasFilters ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-reset-parts">Reset</button>` : ''}
+                    </div>
                 </div>
 
                 ${state.parts.length === 0
-                    ? `<div class="empty-state">No spare parts found. Add your first part to start managing Supabase inventory.</div>`
-                    : `<div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr><th>Part</th><th>Vehicle</th><th>Price</th><th>Availability</th><th>Actions</th></tr>
-                            </thead>
-                            <tbody>
-                                ${state.parts.map((p) => {
-                                    const safeImg = sanitizeUrl(p.image_url);
-                                    const avClass = p.availability === 'Available' ? 'green' : p.availability === 'Out of Stock' ? 'red' : 'amber';
-                                    return `
-                                        <tr>
-                                            <td>
-                                                <div style="display:flex;gap:0.65rem;align-items:center;">
-                                                    ${safeImg ? `<img class="thumb" src="${escapeHtml(safeImg)}" alt="${escapeHtml(p.name)}" />` : `<div class="thumb" style="display:grid;place-items:center;color:#64748b;"><i class="fa-solid fa-gears"></i></div>`}
-                                                    <div>
-                                                        <strong>${escapeHtml(p.name)}</strong>
-                                                        <div class="muted">${escapeHtml(p.category)}${p.telugu_name ? ` • ${escapeHtml(p.telugu_name)}` : ''}</div>
+                    ? `<div class="empty-state">No spare parts match your current search or filter.</div>`
+                    : `
+                        <div class="mobile-card-list">
+                            ${state.parts.map((p) => {
+                                const avText = p.availability || 'Confirm with Shop';
+                                const avClass = getAvailabilityBadgeClass(avText);
+                                const priceText = p.price || 'Contact Shop';
+                                const descText = String(p.description || '').trim();
+                                return `
+                                    <article class="item-card">
+                                        <div class="part-card-top">
+                                            ${renderThumbHtml(p.image_url, p.name, 'thumb-lg')}
+                                            <div class="item-card-body">
+                                                <h3 class="item-card-title">${escapeHtml(p.name)}</h3>
+                                                <div class="item-card-sub">
+                                                    ${escapeHtml(p.category || 'General')}${p.telugu_name ? ` • ${escapeHtml(p.telugu_name)}` : ''}
+                                                </div>
+                                                <div class="item-meta-row" style="margin-top:0.45rem;">
+                                                    <span class="badge blue">${escapeHtml(p.vehicle_type)}</span>
+                                                    <span class="badge ${avClass}">${escapeHtml(avText)}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="item-meta-row">
+                                            <span class="muted">Price:</span>
+                                            <strong style="font-size:0.86rem;">${escapeHtml(priceText)}</strong>
+                                        </div>
+                                        ${descText ? `<p class="item-card-desc">${escapeHtml(descText.length > 160 ? `${descText.slice(0, 157)}...` : descText)}</p>` : ''}
+                                        <div class="item-card-actions">
+                                            <button type="button" class="btn btn-secondary btn-sm" data-edit-part="${escapeHtml(p.id)}">
+                                                <i class="fa-solid fa-pen"></i> Edit
+                                            </button>
+                                            <button type="button" class="btn btn-danger btn-sm" data-delete-part="${escapeHtml(p.id)}">
+                                                <i class="fa-solid fa-trash"></i> Delete
+                                            </button>
+                                        </div>
+                                    </article>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div class="desktop-table-wrap">
+                            <table>
+                                <thead>
+                                    <tr><th>Part</th><th>Vehicle</th><th>Price</th><th>Availability</th><th>Actions</th></tr>
+                                </thead>
+                                <tbody>
+                                    ${state.parts.map((p) => {
+                                        const avText = p.availability || 'Confirm with Shop';
+                                        const avClass = getAvailabilityBadgeClass(avText);
+                                        const priceText = p.price || 'Contact Shop';
+                                        const descText = String(p.description || '').trim();
+                                        return `
+                                            <tr>
+                                                <td>
+                                                    <div style="display:flex;gap:0.7rem;align-items:flex-start;">
+                                                        ${renderThumbHtml(p.image_url, p.name)}
+                                                        <div style="min-width:0;">
+                                                            <strong>${escapeHtml(p.name)}</strong>
+                                                            <div class="muted">${escapeHtml(p.category || 'General')}${p.telugu_name ? ` • ${escapeHtml(p.telugu_name)}` : ''}</div>
+                                                            ${descText ? `<div class="muted" style="margin-top:0.2rem;max-width:340px;">${escapeHtml(descText.length > 110 ? `${descText.slice(0, 107)}...` : descText)}</div>` : ''}
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </td>
-                                            <td>${escapeHtml(p.vehicle_type)}</td>
-                                            <td>${escapeHtml(p.price)}</td>
-                                            <td><span class="badge ${avClass}">${escapeHtml(p.availability)}</span></td>
-                                            <td>
-                                                <div class="row-actions">
-                                                    <button type="button" class="btn btn-secondary btn-sm" data-edit-part="${escapeHtml(p.id)}">Edit</button>
-                                                    <button type="button" class="btn btn-danger btn-sm" data-delete-part="${escapeHtml(p.id)}">Delete</button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>`}
+                                                </td>
+                                                <td>${escapeHtml(p.vehicle_type)}</td>
+                                                <td>${escapeHtml(priceText)}</td>
+                                                <td><span class="badge ${avClass}">${escapeHtml(avText)}</span></td>
+                                                <td>
+                                                    <div class="row-actions">
+                                                        <button type="button" class="btn btn-secondary btn-sm" data-edit-part="${escapeHtml(p.id)}">Edit</button>
+                                                        <button type="button" class="btn btn-danger btn-sm" data-delete-part="${escapeHtml(p.id)}">Delete</button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
             </div>
         `;
     }
 
     function renderPaymentsTab() {
         return `
-            <div class="alert alert-info">
-                <i class="fa-solid fa-circle-info"></i>
-                <strong>Offline Payment Records Only:</strong> Use this ledger to record cash, in-shop UPI, or bank transfer payments manually. This site does not process online card/gateway payments.
-            </div>
-            <div class="panel">
-                <div class="panel-head">
-                    <h2>Payment History (${state.payments.length})</h2>
-                    <button type="button" class="btn btn-primary btn-sm" id="btn-add-payment">
-                        <i class="fa-solid fa-plus"></i> Record Offline Payment
-                    </button>
+            <div class="coming-soon-panel">
+                <div class="coming-soon-icon" aria-hidden="true">
+                    <i class="fa-solid fa-clock"></i>
                 </div>
-
-                <div class="toolbar">
-                    <input type="search" id="payments-search" placeholder="Search customer, reference, description..." value="${escapeHtml(state.filters.paymentSearch)}" />
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-filter-payments">Search</button>
+                <div class="auth-badge warning" style="margin-bottom:0.8rem;">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    Coming Soon
                 </div>
-
-                ${state.payments.length === 0
-                    ? `<div class="empty-state">No payment records logged yet.</div>`
-                    : `<div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr><th>Date</th><th>Customer</th><th>Description / Ref</th><th>Method</th><th>Amount</th><th>Status</th><th></th></tr>
-                            </thead>
-                            <tbody>
-                                ${state.payments.map((p) => `
-                                    <tr>
-                                        <td>${formatDate(p.payment_date)}</td>
-                                        <td><strong>${escapeHtml(p.customer_name)}</strong><div class="muted">${escapeHtml(p.customer_phone || '')}</div></td>
-                                        <td>${escapeHtml(p.description)}${p.reference_note ? `<div class="muted">Ref: ${escapeHtml(p.reference_note)}</div>` : ''}${p.correction_reason ? `<div class="muted" style="color:#fcd34d;">Audit: ${escapeHtml(p.correction_reason)}</div>` : ''}</td>
-                                        <td>${escapeHtml(p.payment_method)}</td>
-                                        <td><strong>${formatCurrency(p.amount)}</strong></td>
-                                        <td><span class="badge ${p.status === 'Recorded' ? 'green' : p.status === 'Voided' ? 'red' : 'amber'}">${escapeHtml(p.status)}</span></td>
-                                        <td><button type="button" class="btn btn-secondary btn-sm" data-correct-payment="${escapeHtml(p.id)}">Correct</button></td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>`}
+                <h2>Payment Management – Coming Soon</h2>
+                <p>
+                    Payment tracking and offline billing features are planned for a future update. No payment records or bank details are currently stored here.
+                </p>
+                <div class="coming-soon-list">
+                    <span><i class="fa-solid fa-circle-check"></i> Offline cash &amp; in-shop UPI ledger</span>
+                    <span><i class="fa-solid fa-circle-check"></i> Customer bill reference &amp; history</span>
+                    <span><i class="fa-solid fa-circle-check"></i> Exportable monthly summaries</span>
+                </div>
             </div>
         `;
     }
@@ -854,27 +1125,52 @@
 
                 ${state.customers.length === 0
                     ? `<div class="empty-state">No customers saved yet.</div>`
-                    : `<div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Name</th><th>Phone</th><th>Vehicle Details</th><th>Notes</th><th>Actions</th></tr></thead>
-                            <tbody>
-                                ${state.customers.map((c) => `
-                                    <tr>
-                                        <td><strong>${escapeHtml(c.full_name)}</strong></td>
-                                        <td>${escapeHtml(c.phone_number)}${c.alternate_phone ? `<div class="muted">${escapeHtml(c.alternate_phone)}</div>` : ''}</td>
-                                        <td>${escapeHtml(c.vehicle_details || '—')}</td>
-                                        <td class="muted">${escapeHtml(c.notes || '—')}</td>
-                                        <td>
-                                            <div class="row-actions">
-                                                <button type="button" class="btn btn-secondary btn-sm" data-cust-history="${escapeHtml(c.id)}">History</button>
-                                                <button type="button" class="btn btn-secondary btn-sm" data-edit-customer="${escapeHtml(c.id)}">Edit</button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>`}
+                    : `
+                        <div class="mobile-card-list">
+                            ${state.customers.map((c) => `
+                                <article class="item-card">
+                                    <div>
+                                        <h3 class="item-card-title">${escapeHtml(c.full_name)}</h3>
+                                        <div class="item-card-sub">
+                                            ${escapeHtml(c.phone_number)}${c.alternate_phone ? ` • ${escapeHtml(c.alternate_phone)}` : ''}
+                                        </div>
+                                    </div>
+                                    ${c.vehicle_details ? `<div class="item-card-desc"><strong>Vehicle:</strong> ${escapeHtml(c.vehicle_details)}</div>` : ''}
+                                    ${c.notes ? `<div class="item-card-desc muted">${escapeHtml(c.notes)}</div>` : ''}
+                                    <div class="item-card-actions">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-cust-history="${escapeHtml(c.id)}">
+                                            <i class="fa-solid fa-clock-rotate-left"></i> History
+                                        </button>
+                                        <button type="button" class="btn btn-secondary btn-sm" data-edit-customer="${escapeHtml(c.id)}">
+                                            <i class="fa-solid fa-pen"></i> Edit
+                                        </button>
+                                    </div>
+                                </article>
+                            `).join('')}
+                        </div>
+
+                        <div class="desktop-table-wrap">
+                            <table>
+                                <thead><tr><th>Name</th><th>Phone</th><th>Vehicle Details</th><th>Notes</th><th>Actions</th></tr></thead>
+                                <tbody>
+                                    ${state.customers.map((c) => `
+                                        <tr>
+                                            <td><strong>${escapeHtml(c.full_name)}</strong></td>
+                                            <td>${escapeHtml(c.phone_number)}${c.alternate_phone ? `<div class="muted">${escapeHtml(c.alternate_phone)}</div>` : ''}</td>
+                                            <td>${escapeHtml(c.vehicle_details || '—')}</td>
+                                            <td class="muted">${escapeHtml(c.notes || '—')}</td>
+                                            <td>
+                                                <div class="row-actions">
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-cust-history="${escapeHtml(c.id)}">History</button>
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-edit-customer="${escapeHtml(c.id)}">Edit</button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
             </div>
         `;
     }
@@ -888,7 +1184,7 @@
                 </div>
                 <div class="toolbar">
                     <input type="search" id="requests-search" placeholder="Search customer, part, phone..." value="${escapeHtml(state.filters.requestSearch)}" />
-                    <select id="requests-status">
+                    <select id="requests-status" aria-label="Filter by request status">
                         <option value="All" ${state.filters.requestStatus === 'All' ? 'selected' : ''}>All Statuses</option>
                         ${statuses.map((s) => `<option value="${s}" ${state.filters.requestStatus === s ? 'selected' : ''}>${s}</option>`).join('')}
                     </select>
@@ -897,38 +1193,84 @@
 
                 ${state.requests.length === 0
                     ? `<div class="empty-state">No customer requests match your filter.</div>`
-                    : `<div class="table-wrap">
-                        <table>
-                            <thead><tr><th>Date</th><th>Customer</th><th>Requested Part</th><th>Qty</th><th>Status</th><th>Update</th></tr></thead>
-                            <tbody>
-                                ${state.requests.map((r) => `
-                                    <tr>
-                                        <td class="muted">${formatDate(r.created_at)}</td>
-                                        <td><strong>${escapeHtml(r.customer_name)}</strong><div class="muted">${escapeHtml(r.mobile_number)}</div></td>
-                                        <td>
-                                            <strong>${escapeHtml(r.part_name)}</strong>
-                                            <div class="muted">${escapeHtml(r.vehicle_type)}${r.vehicle_model ? ` • ${escapeHtml(r.vehicle_model)}` : ''}</div>
-                                            ${r.description ? `<div class="muted">${escapeHtml(r.description)}</div>` : ''}
-                                        </td>
-                                        <td>${Number(r.quantity || 1)}</td>
-                                        <td><span class="badge ${r.status === 'Pending' ? 'amber' : r.status === 'Completed' ? 'green' : 'blue'}">${escapeHtml(r.status)}</span></td>
-                                        <td>
-                                            <select data-req-status="${escapeHtml(r.id)}" style="padding:0.4rem 0.55rem;border-radius:8px;background:var(--ow-surface-2);color:var(--ow-text);border:1px solid var(--ow-border-strong);">
-                                                ${statuses.map((s) => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
-                                            </select>
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>`}
+                    : `
+                        <div class="mobile-card-list">
+                            ${state.requests.map((r) => `
+                                <article class="item-card">
+                                    <div class="item-card-footer" style="border-top:none;padding-top:0;">
+                                        <div style="min-width:0;">
+                                            <h3 class="item-card-title">${escapeHtml(r.customer_name)}</h3>
+                                            <div class="item-card-sub">${escapeHtml(r.mobile_number)} • ${formatDate(r.created_at)}</div>
+                                        </div>
+                                        <span class="badge ${getRequestBadgeClass(r.status)}">${escapeHtml(r.status)}</span>
+                                    </div>
+                                    <div class="item-card-desc">
+                                        <strong>${escapeHtml(r.part_name)}</strong>
+                                        <div class="muted">${escapeHtml(r.vehicle_type)}${r.vehicle_model ? ` • ${escapeHtml(r.vehicle_model)}` : ''} • Qty: ${Number(r.quantity || 1)}</div>
+                                        ${r.description ? `<div class="muted" style="margin-top:0.25rem;">${escapeHtml(r.description)}</div>` : ''}
+                                    </div>
+                                    <div class="field" style="margin-bottom:0;">
+                                        <label style="font-size:0.74rem;">Update Status</label>
+                                        <select data-req-status="${escapeHtml(r.id)}" style="min-height:40px;padding:0.45rem 0.7rem;">
+                                            ${statuses.map((s) => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                </article>
+                            `).join('')}
+                        </div>
+
+                        <div class="desktop-table-wrap">
+                            <table>
+                                <thead><tr><th>Date</th><th>Customer</th><th>Requested Part</th><th>Qty</th><th>Status</th><th>Update</th></tr></thead>
+                                <tbody>
+                                    ${state.requests.map((r) => `
+                                        <tr>
+                                            <td class="muted">${formatDate(r.created_at)}</td>
+                                            <td><strong>${escapeHtml(r.customer_name)}</strong><div class="muted">${escapeHtml(r.mobile_number)}</div></td>
+                                            <td>
+                                                <strong>${escapeHtml(r.part_name)}</strong>
+                                                <div class="muted">${escapeHtml(r.vehicle_type)}${r.vehicle_model ? ` • ${escapeHtml(r.vehicle_model)}` : ''}</div>
+                                                ${r.description ? `<div class="muted">${escapeHtml(r.description)}</div>` : ''}
+                                            </td>
+                                            <td>${Number(r.quantity || 1)}</td>
+                                            <td><span class="badge ${getRequestBadgeClass(r.status)}">${escapeHtml(r.status)}</span></td>
+                                            <td>
+                                                <select data-req-status="${escapeHtml(r.id)}" style="padding:0.4rem 0.55rem;border-radius:8px;background:var(--ow-surface-2);color:var(--ow-text);border:1px solid var(--ow-border-strong);">
+                                                    ${statuses.map((s) => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
             </div>
         `;
     }
 
     function renderSettingsTab() {
         const o = state.owner || {};
+        const isDark = state.theme !== 'light';
         return `
+            <div class="panel">
+                <div class="panel-head"><h2>Appearance</h2></div>
+                <div class="theme-setting-row">
+                    <div>
+                        <strong style="display:block;font-size:0.92rem;">Owner Dashboard Theme</strong>
+                        <span class="muted">Applies only to the Owner Dashboard. Public website stays unchanged.</span>
+                    </div>
+                    <div class="theme-pill-group" role="group" aria-label="Choose Owner Dashboard theme">
+                        <button type="button" class="theme-pill-btn ${isDark ? 'active' : ''}" data-set-theme="dark" aria-pressed="${isDark ? 'true' : 'false'}">
+                            <i class="fa-solid fa-moon"></i> Dark
+                        </button>
+                        <button type="button" class="theme-pill-btn ${!isDark ? 'active' : ''}" data-set-theme="light" aria-pressed="${!isDark ? 'true' : 'false'}">
+                            <i class="fa-solid fa-sun"></i> Light
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="two-col">
                 <div class="panel">
                     <div class="panel-head"><h2>Owner Profile &amp; Shop Details</h2></div>
@@ -952,8 +1294,8 @@
                 <div class="panel">
                     <div class="panel-head"><h2>Login Username</h2></div>
                     <p class="muted" style="margin-top:0;line-height:1.5;">
-                        Current username: <strong style="color:#fff;">${escapeHtml(o.username || '')}</strong><br/>
-                        Recovery email: <strong style="color:#fff;">${escapeHtml(o.emailMasked || '••••@••••')}</strong>
+                        Current username: <strong style="color:var(--ow-text);">${escapeHtml(o.username || '')}</strong><br/>
+                        Recovery email: <strong style="color:var(--ow-text);">${escapeHtml(o.emailMasked || '••••@••••')}</strong>
                     </p>
                     <form id="form-change-username">
                         <div class="field">
@@ -1026,8 +1368,8 @@
             { id: 'parts', icon: 'fa-gears', label: 'Spare Parts', short: 'Parts' },
             { id: 'payments', icon: 'fa-receipt', label: 'Payments', short: 'Pay' },
             { id: 'customers', icon: 'fa-users', label: 'Customers', short: 'People' },
-            { id: 'requests', icon: 'fa-inbox', label: 'Requests', short: 'Inq' },
-            { id: 'settings', icon: 'fa-user-gear', label: 'Account', short: 'Acct' }
+            { id: 'requests', icon: 'fa-inbox', label: 'Requests', short: 'Req' },
+            { id: 'settings', icon: 'fa-user-gear', label: 'Account Details', short: 'Account' }
         ];
 
         const activeObj = navItems.find((n) => n.id === state.activeTab) || navItems[0];
@@ -1065,15 +1407,21 @@
 
                 <div class="main-area">
                     <header class="topbar">
-                        <div>
-                            <h1 class="topbar-title">${escapeHtml(activeObj.label)}</h1>
-                            <p class="topbar-sub">Sai Srinivasa Automobiles • Owner Console</p>
+                        <div class="topbar-left">
+                            <div class="mobile-brand-mark" aria-hidden="true">
+                                <i class="fa-solid fa-screwdriver-wrench"></i>
+                            </div>
+                            <div class="topbar-text">
+                                <h1 class="topbar-title">${escapeHtml(activeObj.label)}</h1>
+                                <p class="topbar-sub">Sai Srinivasa Automobiles</p>
+                            </div>
                         </div>
                         <div class="topbar-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-tab" aria-label="Refresh">
+                            ${renderThemeToggleBtn()}
+                            <button type="button" class="btn btn-secondary btn-icon" id="btn-refresh-tab" aria-label="Refresh" title="Refresh">
                                 <i class="fa-solid fa-rotate"></i>
                             </button>
-                            <button type="button" class="btn btn-danger btn-sm" id="btn-logout-top">
+                            <button type="button" class="btn btn-danger btn-icon" id="btn-logout-top" aria-label="Sign Out" title="Sign Out">
                                 <i class="fa-solid fa-right-from-bracket"></i>
                             </button>
                         </div>
@@ -1084,7 +1432,7 @@
 
                 <nav class="mobile-tabs" aria-label="Mobile dashboard navigation">
                     ${navItems.map((n) => `
-                        <button type="button" class="tab-btn ${state.activeTab === n.id ? 'active' : ''}" data-nav="${n.id}">
+                        <button type="button" class="tab-btn ${state.activeTab === n.id ? 'active' : ''}" data-nav="${n.id}" aria-label="${escapeHtml(n.label)}">
                             <i class="fa-solid ${n.icon}"></i>
                             <span>${n.short}</span>
                         </button>
@@ -1104,19 +1452,27 @@
         showToast('Signed out safely.', 'success');
     }
 
+    /* ========================================================================
+       MODALS: SPARE PART (ADD/EDIT + IMAGE UPLOAD/PREVIEW), CUSTOMER
+    ======================================================================== */
     function openPartModal(existingPart) {
         const isEdit = Boolean(existingPart);
         const p = existingPart || {};
+        const initialAv = p.availability || 'Confirm with Shop';
+        const initialPrice = p.price || 'Contact Shop';
+        const initialImg = sanitizeUrl(p.image_url);
+        const catNames = getUniqueCategoryNames();
+
         openModal(isEdit ? 'Edit Spare Part' : 'Add Spare Part', `
             <form id="form-part-modal">
                 <div class="form-grid cols-2">
                     <div class="field">
                         <label>Part Name *</label>
-                        <input name="name" required value="${escapeHtml(p.name || '')}" />
+                        <input name="name" required value="${escapeHtml(p.name || '')}" placeholder="e.g. Clutch Plate Set" />
                     </div>
                     <div class="field">
                         <label>Telugu Name</label>
-                        <input name="telugu_name" value="${escapeHtml(p.telugu_name || '')}" />
+                        <input name="telugu_name" value="${escapeHtml(p.telugu_name || '')}" placeholder="Optional" />
                     </div>
                     <div class="field">
                         <label>Vehicle Type *</label>
@@ -1128,34 +1484,43 @@
                         <label>Category *</label>
                         <input name="category" required list="cat-suggestions" value="${escapeHtml(p.category || 'General')}" />
                         <datalist id="cat-suggestions">
-                            ${state.categories.map((c) => `<option value="${escapeHtml(c.name)}"></option>`).join('')}
+                            ${catNames.map((name) => `<option value="${escapeHtml(name)}"></option>`).join('')}
                         </datalist>
                     </div>
                     <div class="field">
                         <label>Price Display</label>
-                        <input name="price" placeholder="Contact Shop or ₹450" value="${escapeHtml(p.price || 'Contact Shop')}" />
+                        <input name="price" placeholder="Contact Shop or ₹450" value="${escapeHtml(initialPrice)}" />
                     </div>
                     <div class="field">
                         <label>Availability</label>
                         <select name="availability">
-                            ${['Available', 'Confirm with Shop', 'Low Stock', 'Out of Stock'].map((a) => `<option value="${a}" ${p.availability === a ? 'selected' : ''}>${a}</option>`).join('')}
+                            ${['Confirm with Shop', 'Available', 'Low Stock', 'Out of Stock'].map((a) => `<option value="${a}" ${initialAv === a ? 'selected' : ''}>${a}</option>`).join('')}
                         </select>
                     </div>
                 </div>
                 <div class="field">
                     <label>Compatible Models</label>
-                    <input name="compatible_models" value="${escapeHtml(p.compatible_models || '')}" />
+                    <input name="compatible_models" value="${escapeHtml(p.compatible_models || '')}" placeholder="e.g. Hero Splendor, Mahindra 575" />
                 </div>
                 <div class="field">
                     <label>Description</label>
-                    <textarea name="description">${escapeHtml(p.description || '')}</textarea>
+                    <textarea name="description" placeholder="Part details and fitment notes">${escapeHtml(p.description || '')}</textarea>
                 </div>
+
+                <div class="img-preview-box" id="modal-img-preview-box">
+                    ${renderThumbHtml(initialImg, p.name || 'Preview', 'thumb-lg')}
+                    <div style="min-width:0;flex:1;">
+                        <strong style="font-size:0.86rem;display:block;">Part Image Preview</strong>
+                        <span class="muted" id="modal-img-preview-label">${initialImg ? 'Image ready' : 'No image selected'}</span>
+                    </div>
+                </div>
+
                 <div class="field">
                     <label>Part Image URL (or upload below)</label>
-                    <input name="image_url" id="modal-part-img-url" value="${escapeHtml(p.image_url || '')}" placeholder="https://... or upload image" />
+                    <input name="image_url" id="modal-part-img-url" value="${escapeHtml(p.image_url || '')}" placeholder="https://... or /uploads/parts/..." />
                 </div>
                 <div class="field">
-                    <label>Upload Part Image (JPG/PNG/WebP, max 5MB)</label>
+                    <label>Upload Photo from Phone / Gallery (JPG, PNG, WebP, max 5MB)</label>
                     <input type="file" id="modal-part-img-file" accept="image/jpeg,image/png,image/webp" />
                 </div>
                 <div class="row-actions" style="justify-content:flex-end;margin-top:0.5rem;">
@@ -1164,6 +1529,26 @@
                 </div>
             </form>
         `, (wrap) => {
+            const urlInput = wrap.querySelector('#modal-part-img-url');
+            const previewBox = wrap.querySelector('#modal-img-preview-box');
+
+            function updatePreview(rawUrl, statusText) {
+                const safe = sanitizeUrl(rawUrl);
+                const thumbEl = previewBox.querySelector('.thumb');
+                const nextThumb = document.createElement(safe ? 'img' : 'div');
+                nextThumb.className = safe ? 'thumb thumb-lg' : 'thumb thumb-lg thumb-placeholder';
+                if (safe) {
+                    nextThumb.src = safe;
+                    nextThumb.alt = 'Preview';
+                } else {
+                    nextThumb.innerHTML = '<i class="fa-solid fa-gears"></i>';
+                }
+                if (thumbEl) thumbEl.replaceWith(nextThumb);
+                const lbl = previewBox.querySelector('#modal-img-preview-label');
+                if (lbl) lbl.textContent = statusText || (safe ? 'Image ready' : 'No image selected');
+            }
+
+            urlInput.addEventListener('input', () => updatePreview(urlInput.value));
             wrap.querySelector('#btn-part-cancel').addEventListener('click', closeModal);
             wrap.querySelector('#modal-part-img-file').addEventListener('change', async (e) => {
                 const file = e.target.files && e.target.files[0];
@@ -1171,11 +1556,14 @@
                 const fd = new FormData();
                 fd.append('image', file);
                 try {
+                    updatePreview(urlInput.value, 'Uploading image...');
                     showToast('Uploading image...', 'success');
                     const up = await apiFetch('/api/owner/parts/upload', { method: 'POST', body: fd });
-                    wrap.querySelector('#modal-part-img-url').value = up.imageUrl;
-                    showToast('Image uploaded to storage.', 'success');
+                    urlInput.value = up.imageUrl;
+                    updatePreview(up.imageUrl, 'Image uploaded');
+                    showToast('Image uploaded.', 'success');
                 } catch (err) {
+                    updatePreview(urlInput.value, 'Upload failed');
                     showToast(err.message, 'error');
                 }
             });
@@ -1187,7 +1575,7 @@
                 btn.disabled = true;
                 try {
                     if (isEdit) {
-                        await apiFetch(`/api/owner/parts/${p.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+                        await apiFetch(`/api/owner/parts/${encodeURIComponent(p.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
                         showToast('Spare part updated.', 'success');
                     } else {
                         await apiFetch('/api/owner/parts', { method: 'POST', body: JSON.stringify(payload) });
@@ -1228,7 +1616,7 @@
                 const payload = Object.fromEntries(new FormData(e.target).entries());
                 try {
                     if (isEdit) {
-                        await apiFetch(`/api/owner/customers/${c.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+                        await apiFetch(`/api/owner/customers/${encodeURIComponent(c.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
                         showToast('Customer updated.', 'success');
                     } else {
                         await apiFetch('/api/owner/customers', { method: 'POST', body: JSON.stringify(payload) });
@@ -1244,105 +1632,9 @@
         });
     }
 
-    function openPaymentModal() {
-        const today = new Date().toISOString().slice(0, 10);
-        openModal('Record Offline Payment', `
-            <form id="form-pay-modal">
-                <div class="field">
-                    <label>Link Existing Customer (optional)</label>
-                    <select name="customer_id" id="pay-cust-select">
-                        <option value="">— Walk-in / Manual entry —</option>
-                        ${state.customers.map((c) => `<option value="${escapeHtml(c.id)}" data-name="${escapeHtml(c.full_name)}" data-phone="${escapeHtml(c.phone_number)}">${escapeHtml(c.full_name)} (${escapeHtml(c.phone_number)})</option>`).join('')}
-                    </select>
-                </div>
-                <div class="form-grid cols-2">
-                    <div class="field"><label>Customer Name *</label><input name="customer_name" id="pay-cust-name" required /></div>
-                    <div class="field"><label>Customer Phone</label><input name="customer_phone" id="pay-cust-phone" type="tel" /></div>
-                    <div class="field"><label>Amount (₹) *</label><input name="amount" type="number" step="0.01" min="0.01" required /></div>
-                    <div class="field"><label>Payment Date *</label><input name="payment_date" type="date" value="${today}" required /></div>
-                    <div class="field">
-                        <label>Offline Method</label>
-                        <select name="payment_method">
-                            <option value="Cash">Cash</option>
-                            <option value="UPI (In-Shop)">UPI (In-Shop)</option>
-                            <option value="Bank Transfer">Bank Transfer</option>
-                            <option value="Other Offline">Other Offline</option>
-                        </select>
-                    </div>
-                    <div class="field"><label>Reference / Bill No.</label><input name="reference_note" /></div>
-                </div>
-                <div class="field"><label>Description *</label><textarea name="description" required placeholder="Parts supplied or tractor repair summary"></textarea></div>
-                <div class="row-actions" style="justify-content:flex-end;">
-                    <button type="button" class="btn btn-secondary" id="btn-pay-cancel">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Record</button>
-                </div>
-            </form>
-        `, (wrap) => {
-            wrap.querySelector('#btn-pay-cancel').addEventListener('click', closeModal);
-            wrap.querySelector('#pay-cust-select').addEventListener('change', (e) => {
-                const opt = e.target.selectedOptions[0];
-                if (opt && opt.dataset.name) {
-                    wrap.querySelector('#pay-cust-name').value = opt.dataset.name;
-                    wrap.querySelector('#pay-cust-phone').value = opt.dataset.phone || '';
-                }
-            });
-            wrap.querySelector('#form-pay-modal').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const payload = Object.fromEntries(new FormData(e.target).entries());
-                try {
-                    await apiFetch('/api/owner/payments', { method: 'POST', body: JSON.stringify(payload) });
-                    showToast('Offline payment recorded.', 'success');
-                    closeModal();
-                    await loadActiveTabData();
-                    render();
-                } catch (err) {
-                    showToast(err.message, 'error');
-                }
-            });
-        });
-    }
-
-    function openCorrectionModal(payment) {
-        openModal('Correct Payment Record', `
-            <form id="form-correct-modal">
-                <div class="alert alert-info">Original record: <strong>${escapeHtml(payment.customer_name)}</strong> — ${formatCurrency(payment.amount)} (${formatDate(payment.payment_date)}). An audit reason is required for every correction.</div>
-                <div class="form-grid cols-2">
-                    <div class="field"><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0.01" value="${escapeHtml(payment.amount)}" required /></div>
-                    <div class="field">
-                        <label>Record Status</label>
-                        <select name="status">
-                            <option value="Corrected">Corrected</option>
-                            <option value="Voided">Voided</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="field"><label>Description</label><input name="description" value="${escapeHtml(payment.description)}" required /></div>
-                <div class="field"><label>Reference Note</label><input name="reference_note" value="${escapeHtml(payment.reference_note || '')}" /></div>
-                <div class="field"><label>Audit Correction Reason *</label><textarea name="correction_reason" required minlength="4" placeholder="Explain why this record is being corrected or voided"></textarea></div>
-                <div class="row-actions" style="justify-content:flex-end;">
-                    <button type="button" class="btn btn-secondary" id="btn-corr-cancel">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Correction</button>
-                </div>
-            </form>
-        `, (wrap) => {
-            wrap.querySelector('#btn-corr-cancel').addEventListener('click', closeModal);
-            wrap.querySelector('#form-correct-modal').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const payload = Object.fromEntries(new FormData(e.target).entries());
-                try {
-                    await apiFetch(`/api/owner/payments/${payment.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-                    showToast('Payment record updated with audit note.', 'success');
-                    closeModal();
-                    await loadActiveTabData();
-                    render();
-                } catch (err) {
-                    showToast(err.message, 'error');
-                }
-            });
-        });
-    }
-
     function bindDashboardEvents() {
+        bindThemeControls(root);
+
         document.querySelectorAll('[data-nav]').forEach((btn) => {
             btn.addEventListener('click', () => switchTab(btn.dataset.nav));
         });
@@ -1395,7 +1687,7 @@
         document.querySelectorAll('[data-del-category]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 try {
-                    await apiFetch(`/api/owner/categories/${btn.dataset.delCategory}`, { method: 'DELETE' });
+                    await apiFetch(`/api/owner/categories/${encodeURIComponent(btn.dataset.delCategory)}`, { method: 'DELETE' });
                     showToast('Category removed.', 'success');
                     await loadActiveTabData();
                     render();
@@ -1407,27 +1699,61 @@
 
         const addPartBtn = document.getElementById('btn-add-part');
         if (addPartBtn) addPartBtn.addEventListener('click', () => openPartModal(null));
+
+        async function applyPartsFilters() {
+            const searchEl = document.getElementById('parts-search');
+            const vehicleEl = document.getElementById('parts-vehicle');
+            const catEl = document.getElementById('parts-category');
+            state.filters.partSearch = searchEl ? searchEl.value.trim() : '';
+            state.filters.partVehicle = vehicleEl ? vehicleEl.value : 'All';
+            state.filters.partCategory = catEl ? catEl.value : 'All';
+            await loadActiveTabData();
+            render();
+        }
+
         const filterPartsBtn = document.getElementById('btn-filter-parts');
-        if (filterPartsBtn) {
-            filterPartsBtn.addEventListener('click', async () => {
-                state.filters.partSearch = document.getElementById('parts-search').value.trim();
-                state.filters.partVehicle = document.getElementById('parts-vehicle').value;
+        if (filterPartsBtn) filterPartsBtn.addEventListener('click', applyPartsFilters);
+
+        const partsSearchInput = document.getElementById('parts-search');
+        if (partsSearchInput) {
+            partsSearchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyPartsFilters();
+                }
+            });
+        }
+
+        const partsVehicleSel = document.getElementById('parts-vehicle');
+        if (partsVehicleSel) partsVehicleSel.addEventListener('change', applyPartsFilters);
+
+        const partsCatSel = document.getElementById('parts-category');
+        if (partsCatSel) partsCatSel.addEventListener('change', applyPartsFilters);
+
+        const resetPartsBtn = document.getElementById('btn-reset-parts');
+        if (resetPartsBtn) {
+            resetPartsBtn.addEventListener('click', async () => {
+                state.filters.partSearch = '';
+                state.filters.partVehicle = 'All';
+                state.filters.partCategory = 'All';
                 await loadActiveTabData();
                 render();
             });
         }
+
         document.querySelectorAll('[data-edit-part]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const found = state.parts.find((p) => p.id === btn.dataset.editPart);
+                const found = state.parts.find((p) => String(p.id) === String(btn.dataset.editPart));
                 if (found) openPartModal(found);
             });
         });
+
         document.querySelectorAll('[data-delete-part]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const found = state.parts.find((p) => p.id === btn.dataset.deletePart);
+                const found = state.parts.find((p) => String(p.id) === String(btn.dataset.deletePart));
                 if (!found) return;
                 openModal('Delete Spare Part?', `
-                    <p style="margin-top:0;">Permanently delete <strong>${escapeHtml(found.name)}</strong> from your inventory? This cannot be undone.</p>
+                    <p style="margin-top:0;">Permanently delete <strong>${escapeHtml(found.name)}</strong> from your catalog? This cannot be undone.</p>
                     <div class="row-actions" style="justify-content:flex-end;">
                         <button type="button" class="btn btn-secondary" id="btn-del-cancel">Cancel</button>
                         <button type="button" class="btn btn-danger" id="btn-del-confirm">Delete Permanently</button>
@@ -1436,7 +1762,7 @@
                     wrap.querySelector('#btn-del-cancel').addEventListener('click', closeModal);
                     wrap.querySelector('#btn-del-confirm').addEventListener('click', async () => {
                         try {
-                            await apiFetch(`/api/owner/parts/${found.id}`, { method: 'DELETE' });
+                            await apiFetch(`/api/owner/parts/${encodeURIComponent(found.id)}`, { method: 'DELETE' });
                             showToast('Spare part deleted.', 'success');
                             closeModal();
                             await loadActiveTabData();
@@ -1446,24 +1772,6 @@
                         }
                     });
                 });
-            });
-        });
-
-        // Payments tab
-        const addPayBtn = document.getElementById('btn-add-payment');
-        if (addPayBtn) addPayBtn.addEventListener('click', openPaymentModal);
-        const filterPayBtn = document.getElementById('btn-filter-payments');
-        if (filterPayBtn) {
-            filterPayBtn.addEventListener('click', async () => {
-                state.filters.paymentSearch = document.getElementById('payments-search').value.trim();
-                await loadActiveTabData();
-                render();
-            });
-        }
-        document.querySelectorAll('[data-correct-payment]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const found = state.payments.find((p) => p.id === btn.dataset.correctPayment);
-                if (found) openCorrectionModal(found);
             });
         });
 
@@ -1480,20 +1788,20 @@
         }
         document.querySelectorAll('[data-edit-customer]').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const found = state.customers.find((c) => c.id === btn.dataset.editCustomer);
+                const found = state.customers.find((c) => String(c.id) === String(btn.dataset.editCustomer));
                 if (found) openCustomerModal(found);
             });
         });
         document.querySelectorAll('[data-cust-history]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 try {
-                    const res = await apiFetch(`/api/owner/customers/${btn.dataset.custHistory}/history`);
+                    const res = await apiFetch(`/api/owner/customers/${encodeURIComponent(btn.dataset.custHistory)}/history`);
                     const payments = res.payments || [];
                     openModal(`History — ${res.customer.full_name}`, `
                         <p class="muted" style="margin-top:0;">${escapeHtml(res.customer.phone_number)} • ${escapeHtml(res.customer.vehicle_details || 'No vehicle recorded')}</p>
                         ${payments.length === 0 ? `<div class="empty-state">No recorded payments linked to this customer yet.</div>` : `
-                            <div class="table-wrap">
-                                <table style="min-width:340px;">
+                            <div class="desktop-table-wrap" style="display:block;">
+                                <table>
                                     <thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
                                     <tbody>
                                         ${payments.map((p) => `<tr><td>${formatDate(p.payment_date)}</td><td>${escapeHtml(p.description)}</td><td><strong>${formatCurrency(p.amount)}</strong></td></tr>`).join('')}
@@ -1521,7 +1829,7 @@
         document.querySelectorAll('[data-req-status]').forEach((sel) => {
             sel.addEventListener('change', async () => {
                 try {
-                    await apiFetch(`/api/owner/requests/${sel.dataset.reqStatus}`, {
+                    await apiFetch(`/api/owner/requests/${encodeURIComponent(sel.dataset.reqStatus)}`, {
                         method: 'PATCH',
                         body: JSON.stringify({ status: sel.value })
                     });
@@ -1534,7 +1842,7 @@
             });
         });
 
-        // Settings tab
+        // Account Details (Settings) tab
         const profForm = document.getElementById('form-owner-profile');
         if (profForm) {
             profForm.addEventListener('submit', async (e) => {
@@ -1607,6 +1915,7 @@
     }
 
     function render() {
+        applyOwnerPhoneRecovery();
         if (!state.status || !state.status.configured) {
             renderSetupRequired();
             return;
@@ -1633,7 +1942,12 @@
         }
     }
 
+    window.addEventListener('orientationchange', applyOwnerPhoneRecovery);
+    window.addEventListener('resize', applyOwnerPhoneRecovery);
+
     async function init() {
+        applyTheme(state.theme);
+        applyOwnerPhoneRecovery();
         checkRecoveryHash();
         try {
             const res = await fetch('/api/owner/status', { cache: 'no-store' });

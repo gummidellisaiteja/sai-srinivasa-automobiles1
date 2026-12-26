@@ -1,12 +1,16 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const multer = require('multer');
+const { sql, poolPromise } = require('../config/db');
 const {
     isSupabaseConfigured,
     getMissingSupabaseEnv,
+    isMissingTableError,
     normalizeUsername,
     isValidUsername,
     normalizeEmail,
@@ -14,14 +18,18 @@ const {
     safeTextEqual,
     maskEmail,
     getConfiguredOwnerEmail,
+    getConfiguredOwnerUsername,
     getOwnerDisplayName,
     getSupabaseAdmin,
     getSupabaseAnon,
+    createSupabaseUserClient,
     verifyOwnerAccessToken,
     requireSupabaseOwner
 } = require('../config/supabase');
 
 const router = express.Router();
+
+const LOCAL_UPLOAD_DIR = path.resolve(__dirname, '..', 'uploads', 'parts');
 
 const VALID_VEHICLE_TYPES = ['Two Wheeler', 'Four Wheeler', 'Tractor'];
 const VALID_AVAILABILITY = ['Available', 'Confirm with Shop', 'Low Stock', 'Out of Stock'];
@@ -78,6 +86,10 @@ function isValidUuid(id) {
     return typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
+function isPositiveIntId(id) {
+    return /^\d+$/.test(String(id || '').trim()) && Number(id) > 0;
+}
+
 function isSafeHttpOrRelativeUrl(url) {
     if (!url) return true;
     const str = String(url).trim();
@@ -100,7 +112,8 @@ function formatOwnerProfile(profile) {
         businessName: profile.business_name,
         businessPhoneSecondary: profile.business_phone_secondary,
         businessAddress: profile.business_address,
-        businessHours: profile.business_hours
+        businessHours: profile.business_hours,
+        profileSource: profile.profile_source || 'env'
     };
 }
 
@@ -117,6 +130,108 @@ function getSafeRecoveryRedirectUrl(req) {
     return undefined;
 }
 
+function getOwnerDbClient(req) {
+    return createSupabaseUserClient(req.ownerAccessToken);
+}
+
+async function updateAuthenticatedUserPassword(accessToken, newPassword) {
+    const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    const anonKey = String(process.env.SUPABASE_ANON_KEY || '').trim();
+    const res = await fetch(`${url}/auth/v1/user`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+            Authorization: `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ password: newPassword })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        return { error: new Error(data.msg || data.error_description || data.error || 'Password update failed.') };
+    }
+    return { data, error: null };
+}
+
+async function resolveOwnerLoginIdentity() {
+    const configuredEmail = getConfiguredOwnerEmail();
+    const configuredUsername = getConfiguredOwnerUsername();
+
+    const admin = getSupabaseAdmin();
+    if (admin) {
+        try {
+            const { data: profile, error } = await admin
+                .from('owner_profiles')
+                .select('username, email, role, is_active')
+                .eq('role', 'owner')
+                .eq('is_active', true)
+                .maybeSingle();
+
+            if (!error && profile && profile.email && safeTextEqual(profile.email, configuredEmail)) {
+                return {
+                    username: normalizeUsername(profile.username || configuredUsername),
+                    email: normalizeEmail(profile.email)
+                };
+            }
+        } catch (_err) {
+            // Fall back safely to env-based mapping
+        }
+    }
+
+    return {
+        username: configuredUsername,
+        email: configuredEmail
+    };
+}
+
+function handleDbNotReady(res, emptyPayload) {
+    return res.json(Object.assign({
+        success: true,
+        dbNotInitialized: true,
+        message: 'Owner login is active. Optional database tables are not created yet.'
+    }, emptyPayload));
+}
+
+function mapLocalPart(row) {
+    return {
+        id: row.id,
+        name: row.name,
+        telugu_name: row.telugu_name || null,
+        vehicle_type: row.vehicle_type,
+        category: row.category || 'General',
+        compatible_models: row.compatible_models || null,
+        description: row.description || null,
+        price: row.price || 'Contact Shop',
+        availability: row.availability || 'Confirm with Shop',
+        image_url: row.image_url || null,
+        is_active: true,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        storage_source: 'catalog'
+    };
+}
+
+function deriveCategoriesFromParts(parts) {
+    const seen = new Map();
+    for (const p of parts) {
+        const cat = String(p.category || '').trim();
+        const vt = String(p.vehicle_type || '').trim();
+        if (!cat) continue;
+        const key = `${vt}::${cat.toLowerCase()}`;
+        if (!seen.has(key)) {
+            seen.set(key, {
+                id: key,
+                name: cat,
+                vehicle_type: vt,
+                derived: true
+            });
+        }
+    }
+    return Array.from(seen.values()).sort((a, b) =>
+        a.vehicle_type.localeCompare(b.vehicle_type) || a.name.localeCompare(b.name)
+    );
+}
+
 /* ============================================================================
    PUBLIC STATUS (Non-secret configuration check)
 ============================================================================ */
@@ -126,19 +241,20 @@ router.get('/status', (_req, res) => {
         success: true,
         configured,
         authMode: 'username_password',
+        requiresServiceRoleKey: false,
         ownerDisplayName: getOwnerDisplayName(),
         missing: configured ? [] : getMissingSupabaseEnv(),
         setupChecklist: [
-            'Create a Supabase project (Free plan supported) and run /supabase/schema.sql in SQL Editor.',
-            'In Authentication, keep Email enabled, disable Phone auth, and disable public user signups.',
-            'Create RamBabu’s single owner user under Authentication -> Users with a strong password, and insert one row in public.owner_profiles with his username and email.',
-            'Set SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, and OWNER_EMAIL in server environment variables, then restart the server.'
+            'In Supabase Authentication, keep Email enabled, disable Phone auth, and disable public user signups.',
+            'Create RamBabu’s single owner account under Authentication -> Users with a strong password.',
+            'Set SUPABASE_URL, SUPABASE_ANON_KEY (publishable key), and OWNER_EMAIL in server environment variables. No service-role key or extra database tables are required for login.',
+            'Optional: set OWNER_USERNAME (defaults to "rambabu") and OWNER_DISPLAY_NAME (defaults to "RamBabu").'
         ]
     });
 });
 
 /* ============================================================================
-   SINGLE-OWNER USERNAME + PASSWORD AUTH (BACKED BY SUPABASE AUTH EMAIL/PASS)
+   SINGLE-OWNER USERNAME + PASSWORD AUTH (PUBLISHABLE KEY ONLY)
 ============================================================================ */
 router.post('/login', loginLimiter, async (req, res) => {
     try {
@@ -161,32 +277,20 @@ router.post('/login', loginLimiter, async (req, res) => {
             });
         }
 
-        const admin = getSupabaseAdmin();
-        const anon = getSupabaseAnon();
-        const configuredOwnerEmail = getConfiguredOwnerEmail();
+        const identity = await resolveOwnerLoginIdentity();
+        const usernameMatches = Boolean(isValidUsername(username) && identity.username && safeTextEqual(identity.username, username));
+        const hasValidEmail = Boolean(identity.email && isValidEmail(identity.email));
 
-        // Trusted server-side username -> Supabase Auth email lookup
-        const { data: profile } = await admin
-            .from('owner_profiles')
-            .select('id, auth_user_id, username, email, display_name, role, is_active')
-            .eq('role', 'owner')
-            .eq('is_active', true)
-            .maybeSingle();
-
-        const usernameMatches = Boolean(profile && isValidUsername(username) && safeTextEqual(profile.username, username));
-        const emailMatchesEnv = Boolean(profile && configuredOwnerEmail && safeTextEqual(profile.email, configuredOwnerEmail));
-
-        if (!usernameMatches || !emailMatchesEnv) {
-            // Same generic error prevents username enumeration
+        if (!usernameMatches || !hasValidEmail) {
             return res.status(401).json({
                 success: false,
                 error: 'Invalid username or password.'
             });
         }
 
-        // Authenticate exclusively through Supabase Auth (no custom password storage/comparison)
+        const anon = getSupabaseAnon();
         const { data, error } = await anon.auth.signInWithPassword({
-            email: normalizeEmail(profile.email),
+            email: identity.email,
             password
         });
 
@@ -219,7 +323,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 /* ============================================================================
-   ACCOUNT RECOVERY (SUPABASE AUTH PASSWORD RESET EMAIL — FREE PLAN COMPATIBLE)
+   ACCOUNT RECOVERY (SUPABASE AUTH PASSWORD RESET EMAIL — PUBLISHABLE KEY ONLY)
 ============================================================================ */
 router.post('/recover', recoveryLimiter, async (req, res) => {
     const genericMessage = 'If that matches the authorized owner account, a password recovery email has been sent to the registered recovery address.';
@@ -241,22 +345,15 @@ router.post('/recover', recoveryLimiter, async (req, res) => {
             });
         }
 
-        const admin = getSupabaseAdmin();
-        const anon = getSupabaseAnon();
-        const { data: profile } = await admin
-            .from('owner_profiles')
-            .select('username, email, role, is_active')
-            .eq('role', 'owner')
-            .eq('is_active', true)
-            .maybeSingle();
+        const identity = await resolveOwnerLoginIdentity();
+        const matchesUsername = Boolean(isValidUsername(identifier) && safeTextEqual(identity.username, identifier));
+        const matchesEmail = Boolean(isValidEmail(identifier) && safeTextEqual(identity.email, identifier));
 
-        const matchesUsername = Boolean(profile && isValidUsername(identifier) && safeTextEqual(profile.username, identifier));
-        const matchesEmail = Boolean(profile && isValidEmail(identifier) && safeTextEqual(profile.email, identifier));
-
-        if (profile && (matchesUsername || matchesEmail)) {
+        if (identity.email && (matchesUsername || matchesEmail)) {
+            const anon = getSupabaseAnon();
             const redirectTo = getSafeRecoveryRedirectUrl(req);
             const { error } = await anon.auth.resetPasswordForEmail(
-                normalizeEmail(profile.email),
+                identity.email,
                 redirectTo ? { redirectTo } : undefined
             );
             if (error) {
@@ -264,7 +361,6 @@ router.post('/recover', recoveryLimiter, async (req, res) => {
             }
         }
 
-        // Always return generic confirmation to prevent account enumeration
         return res.json({
             success: true,
             message: genericMessage
@@ -316,8 +412,10 @@ router.post('/logout', async (req, res) => {
         const authHeader = req.headers.authorization || '';
         const match = /^Bearer\s+(.+)$/i.exec(authHeader);
         if (match && isSupabaseConfigured()) {
-            const admin = getSupabaseAdmin();
-            await admin.auth.admin.signOut(match[1].trim(), 'local').catch(() => {});
+            const userClient = createSupabaseUserClient(match[1].trim());
+            if (userClient) {
+                await userClient.auth.signOut({ scope: 'local' }).catch(() => {});
+            }
         }
     } catch (_err) {
         // Ignore sign-out errors and let client clear in-memory token
@@ -330,7 +428,7 @@ router.post('/logout', async (req, res) => {
 ============================================================================ */
 router.use(requireSupabaseOwner);
 
-/* --- COMPLETE PASSWORD RECOVERY (USES VERIFIED RECOVERY SESSION TOKEN) --- */
+/* --- COMPLETE PASSWORD RECOVERY --- */
 router.post('/recovery/reset', loginLimiter, async (req, res) => {
     try {
         const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
@@ -349,11 +447,7 @@ router.post('/recovery/reset', loginLimiter, async (req, res) => {
             });
         }
 
-        const admin = getSupabaseAdmin();
-        const { error } = await admin.auth.admin.updateUserById(req.ownerUser.id, {
-            password: newPassword
-        });
-
+        const { error } = await updateAuthenticatedUserPassword(req.ownerAccessToken, newPassword);
         if (error) {
             console.error('Recovery password reset error:', error.message);
             return res.status(400).json({
@@ -372,19 +466,49 @@ router.post('/recovery/reset', loginLimiter, async (req, res) => {
     }
 });
 
-/* --- E. BUSINESS OVERVIEW --- */
-router.get('/overview', async (_req, res) => {
+/* --- E. BUSINESS OVERVIEW (REAL DATA FROM SUPABASE OR LIVE PUBLIC CATALOG) --- */
+router.get('/overview', async (req, res) => {
     try {
-        const admin = getSupabaseAdmin();
+        const db = getOwnerDbClient(req);
         const [partsRes, pendingReqRes, allReqRes, paymentsRes, recentPaymentsRes, recentReqRes, customersRes] = await Promise.all([
-            admin.from('spare_parts').select('id', { count: 'exact', head: true }).eq('is_active', true),
-            admin.from('customer_requests').select('id', { count: 'exact', head: true }).eq('status', 'Pending'),
-            admin.from('customer_requests').select('id', { count: 'exact', head: true }),
-            admin.from('payment_history').select('amount, status'),
-            admin.from('payment_history').select('*').order('payment_date', { ascending: false }).order('created_at', { ascending: false }).limit(6),
-            admin.from('customer_requests').select('*').order('created_at', { ascending: false }).limit(6),
-            admin.from('customers').select('id', { count: 'exact', head: true })
+            db.from('spare_parts').select('id', { count: 'exact', head: true }).eq('is_active', true),
+            db.from('customer_requests').select('id', { count: 'exact', head: true }).eq('status', 'Pending'),
+            db.from('customer_requests').select('id', { count: 'exact', head: true }),
+            db.from('payment_history').select('amount, status'),
+            db.from('payment_history').select('*').order('payment_date', { ascending: false }).order('created_at', { ascending: false }).limit(6),
+            db.from('customer_requests').select('*').order('created_at', { ascending: false }).limit(6),
+            db.from('customers').select('id', { count: 'exact', head: true })
         ]);
+
+        const anyMissing = [partsRes, pendingReqRes, allReqRes, paymentsRes, recentPaymentsRes, recentReqRes, customersRes]
+            .some((r) => r.error && isMissingTableError(r.error));
+
+        if (anyMissing) {
+            // Pull live active spare parts & customer inquiries from the exact same store powering the public website
+            const pool = await poolPromise;
+            const [localParts, localReqs] = await Promise.all([
+                pool.request().query(`SELECT id FROM dbo.spare_parts ORDER BY created_at DESC`),
+                pool.request().query(`SELECT id, customer_name, mobile_number, part_name, vehicle_type, vehicle_model, quantity, description, status, created_at FROM dbo.spare_part_requests ORDER BY created_at DESC`)
+            ]);
+            const reqRows = localReqs.recordset || [];
+            const pendingCount = reqRows.filter((r) => r.status === 'Pending').length;
+
+            return res.json({
+                success: true,
+                dbNotInitialized: true,
+                catalogSource: 'catalog',
+                metrics: {
+                    totalActiveParts: (localParts.recordset || []).length,
+                    pendingRequests: pendingCount,
+                    totalRequests: reqRows.length,
+                    totalCustomers: 0,
+                    totalRecordedPayments: 0,
+                    totalPaymentRecords: 0
+                },
+                recentPayments: [],
+                recentRequests: reqRows.slice(0, 6)
+            });
+        }
 
         const totalRecordedPayments = (paymentsRes.data || [])
             .filter((p) => p.status !== 'Voided')
@@ -392,6 +516,8 @@ router.get('/overview', async (_req, res) => {
 
         return res.json({
             success: true,
+            dbNotInitialized: false,
+            catalogSource: 'supabase',
             metrics: {
                 totalActiveParts: Number(partsRes.count || 0),
                 pendingRequests: Number(pendingReqRes.count || 0),
@@ -410,18 +536,29 @@ router.get('/overview', async (_req, res) => {
 });
 
 /* --- A1. CATEGORIES --- */
-router.get('/categories', async (_req, res) => {
+router.get('/categories', async (req, res) => {
     try {
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('categories')
             .select('*')
             .order('vehicle_type', { ascending: true })
             .order('sort_order', { ascending: true })
             .order('name', { ascending: true });
 
-        if (error) throw error;
-        return res.json({ success: true, data: data || [] });
+        if (error) {
+            if (isMissingTableError(error)) {
+                const pool = await poolPromise;
+                const localParts = await pool.request().query(`SELECT category, vehicle_type FROM dbo.spare_parts`);
+                return res.json({
+                    success: true,
+                    catalogSource: 'catalog',
+                    data: deriveCategoriesFromParts(localParts.recordset || [])
+                });
+            }
+            throw error;
+        }
+        return res.json({ success: true, catalogSource: 'supabase', data: data || [] });
     } catch (err) {
         console.error('Get categories error:', err.message);
         return res.status(500).json({ success: false, error: 'Failed to load categories.' });
@@ -442,14 +579,20 @@ router.post('/categories', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Select a valid vehicle type.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('categories')
             .insert({ name, vehicle_type, description, sort_order, is_active: true })
             .select()
             .single();
 
         if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(201).json({
+                    success: true,
+                    data: { id: `${vehicle_type}::${name.toLowerCase()}`, name, vehicle_type, derived: true }
+                });
+            }
             if (error.code === '23505') {
                 return res.status(409).json({ success: false, error: 'That category already exists for this vehicle type.' });
             }
@@ -465,10 +608,10 @@ router.post('/categories', async (req, res) => {
 router.delete('/categories/:id', async (req, res) => {
     try {
         if (!isValidUuid(req.params.id)) {
-            return res.status(400).json({ success: false, error: 'Invalid category id.' });
+            return res.status(400).json({ success: false, error: 'Built-in categories come directly from your spare parts.' });
         }
-        const admin = getSupabaseAdmin();
-        const { error } = await admin.from('categories').delete().eq('id', req.params.id);
+        const db = getOwnerDbClient(req);
+        const { error } = await db.from('categories').delete().eq('id', req.params.id);
         if (error) throw error;
         return res.json({ success: true, message: 'Category deleted.' });
     } catch (err) {
@@ -492,26 +635,44 @@ router.post('/parts/upload', (req, res) => {
                 return res.status(400).json({ success: false, error: 'Uploaded file does not match a valid JPG, PNG, or WebP image.' });
             }
 
-            const objectPath = `parts/${Date.now()}-${crypto.randomUUID()}.${spec.ext}`;
-            const admin = getSupabaseAdmin();
-            const { error: storageErr } = await admin.storage
-                .from('part-images')
-                .upload(objectPath, req.file.buffer, {
-                    contentType: req.file.mimetype,
-                    cacheControl: '31536000',
-                    upsert: false
-                });
+            const filename = `${Date.now()}-${crypto.randomUUID()}.${spec.ext}`;
+            const objectPath = `parts/${filename}`;
 
-            if (storageErr) {
-                console.error('Supabase storage upload error:', storageErr.message);
-                return res.status(500).json({ success: false, error: 'Failed to upload image to storage bucket.' });
+            // Try Supabase Storage bucket first when configured
+            const db = getOwnerDbClient(req);
+            if (db) {
+                const { error: storageErr } = await db.storage
+                    .from('part-images')
+                    .upload(objectPath, req.file.buffer, {
+                        contentType: req.file.mimetype,
+                        cacheControl: '31536000',
+                        upsert: false
+                    });
+
+                if (!storageErr) {
+                    const { data: pubData } = db.storage.from('part-images').getPublicUrl(objectPath);
+                    return res.status(201).json({
+                        success: true,
+                        path: objectPath,
+                        imageUrl: pubData.publicUrl,
+                        storage: 'supabase'
+                    });
+                }
             }
 
-            const { data: pubData } = admin.storage.from('part-images').getPublicUrl(objectPath);
+            // Fallback: save validated image securely inside /uploads/parts/ with strict path confinement
+            fs.mkdirSync(LOCAL_UPLOAD_DIR, { recursive: true });
+            const resolvedPath = path.resolve(LOCAL_UPLOAD_DIR, filename);
+            if (!resolvedPath.startsWith(LOCAL_UPLOAD_DIR + path.sep)) {
+                return res.status(400).json({ success: false, error: 'Invalid upload destination.' });
+            }
+            fs.writeFileSync(resolvedPath, req.file.buffer);
+
             return res.status(201).json({
                 success: true,
-                path: objectPath,
-                imageUrl: pubData.publicUrl
+                path: `/uploads/parts/${filename}`,
+                imageUrl: `/uploads/parts/${filename}`,
+                storage: 'local'
             });
         } catch (err) {
             console.error('Upload handler error:', err.message);
@@ -523,10 +684,14 @@ router.post('/parts/upload', (req, res) => {
 router.get('/parts', async (req, res) => {
     try {
         const vehicle = cleanText(req.query.vehicle, 30);
-        const search = cleanText(req.query.search, 120);
-        const admin = getSupabaseAdmin();
+        const category = cleanText(req.query.category, 80);
+        const search = cleanText(req.query.search, 120).toLowerCase();
+        const db = getOwnerDbClient(req);
 
-        let query = admin
+        let rows = [];
+        let catalogSource = 'supabase';
+
+        let query = db
             .from('spare_parts')
             .select('*')
             .order('updated_at', { ascending: false });
@@ -536,18 +701,43 @@ router.get('/parts', async (req, res) => {
         }
 
         const { data, error } = await query;
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                catalogSource = 'catalog';
+                const pool = await poolPromise;
+                const reqQ = pool.request();
+                let sqlQ = `
+                    SELECT id, name, telugu_name, vehicle_type, category, compatible_models,
+                           description, price, availability, image_url, created_at, updated_at
+                    FROM dbo.spare_parts
+                    WHERE 1=1
+                `;
+                if (vehicle && vehicle !== 'All' && VALID_VEHICLE_TYPES.includes(vehicle)) {
+                    reqQ.input('vehicle_type', sql.NVarChar(50), vehicle);
+                    sqlQ += ` AND vehicle_type = @vehicle_type`;
+                }
+                sqlQ += ` ORDER BY created_at DESC`;
+                const localRes = await reqQ.query(sqlQ);
+                rows = (localRes.recordset || []).map(mapLocalPart);
+            } else {
+                throw error;
+            }
+        } else {
+            rows = (data || []).map((r) => Object.assign({}, r, { storage_source: 'supabase' }));
+        }
 
-        let rows = data || [];
+        if (category && category !== 'All') {
+            rows = rows.filter((p) => String(p.category || '').toLowerCase() === category.toLowerCase());
+        }
+
         if (search) {
-            const needle = search.toLowerCase();
             rows = rows.filter((p) =>
-                [p.name, p.telugu_name, p.category, p.compatible_models, p.description]
-                    .some((f) => String(f || '').toLowerCase().includes(needle))
+                [p.name, p.telugu_name, p.category, p.compatible_models, p.description, p.vehicle_type]
+                    .some((f) => String(f || '').toLowerCase().includes(search))
             );
         }
 
-        return res.json({ success: true, count: rows.length, data: rows });
+        return res.json({ success: true, catalogSource, count: rows.length, data: rows });
     } catch (err) {
         console.error('Owner get parts error:', err.message);
         return res.status(500).json({ success: false, error: 'Failed to load spare parts.' });
@@ -583,8 +773,8 @@ router.post('/parts', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Image URL must use http/https or a local path.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('spare_parts')
             .insert({
                 name, telugu_name, vehicle_type, category, compatible_models,
@@ -593,8 +783,43 @@ router.post('/parts', async (req, res) => {
             .select()
             .single();
 
-        if (error) throw error;
-        return res.status(201).json({ success: true, data });
+        if (error) {
+            if (isMissingTableError(error)) {
+                const pool = await poolPromise;
+                const ins = await pool.request()
+                    .input('name', sql.NVarChar(200), name)
+                    .input('telugu_name', sql.NVarChar(200), telugu_name)
+                    .input('vehicle_type', sql.NVarChar(50), vehicle_type)
+                    .input('category', sql.NVarChar(100), category)
+                    .input('compatible_models', sql.NVarChar(500), compatible_models)
+                    .input('description', sql.NVarChar(sql.MAX), description)
+                    .input('price', sql.NVarChar(100), price)
+                    .input('availability', sql.NVarChar(50), availability)
+                    .input('image_url', sql.NVarChar(sql.MAX), image_url)
+                    .query(`
+                        INSERT INTO dbo.spare_parts (
+                            name, telugu_name, vehicle_type, category, compatible_models,
+                            description, price, availability, image_url, created_at, updated_at
+                        )
+                        OUTPUT INSERTED.id
+                        VALUES (
+                            @name, @telugu_name, @vehicle_type, @category, @compatible_models,
+                            @description, @price, @availability, @image_url, SYSUTCDATETIME(), SYSUTCDATETIME()
+                        );
+                    `);
+                const newId = ins.recordset[0] && ins.recordset[0].id;
+                const fetched = await pool.request()
+                    .input('id', sql.Int, newId)
+                    .query(`SELECT TOP 1 * FROM dbo.spare_parts WHERE id = @id`);
+                return res.status(201).json({
+                    success: true,
+                    catalogSource: 'catalog',
+                    data: mapLocalPart(fetched.recordset[0])
+                });
+            }
+            throw error;
+        }
+        return res.status(201).json({ success: true, catalogSource: 'supabase', data });
     } catch (err) {
         console.error('Owner create part error:', err.message);
         return res.status(500).json({ success: false, error: 'Failed to add spare part.' });
@@ -603,7 +828,10 @@ router.post('/parts', async (req, res) => {
 
 router.put('/parts/:id', async (req, res) => {
     try {
-        if (!isValidUuid(req.params.id)) {
+        const rawId = String(req.params.id || '').trim();
+        const isUuid = isValidUuid(rawId);
+        const isInt = isPositiveIntId(rawId);
+        if (!isUuid && !isInt) {
             return res.status(400).json({ success: false, error: 'Invalid spare part id.' });
         }
 
@@ -648,16 +876,76 @@ router.put('/parts/:id', async (req, res) => {
         }
         if (req.body.is_active !== undefined) updates.is_active = Boolean(req.body.is_active);
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        if (isInt) {
+            const numericId = parseInt(rawId, 10);
+            const pool = await poolPromise;
+            const existingRes = await pool.request()
+                .input('id', sql.Int, numericId)
+                .query(`SELECT TOP 1 * FROM dbo.spare_parts WHERE id = @id`);
+            const existing = existingRes.recordset[0];
+            if (!existing) {
+                return res.status(404).json({ success: false, error: 'Spare part not found.' });
+            }
+
+            const merged = {
+                name: updates.name !== undefined ? updates.name : existing.name,
+                telugu_name: updates.telugu_name !== undefined ? updates.telugu_name : existing.telugu_name,
+                vehicle_type: updates.vehicle_type !== undefined ? updates.vehicle_type : existing.vehicle_type,
+                category: updates.category !== undefined ? updates.category : existing.category,
+                compatible_models: updates.compatible_models !== undefined ? updates.compatible_models : existing.compatible_models,
+                description: updates.description !== undefined ? updates.description : existing.description,
+                price: updates.price !== undefined ? updates.price : (existing.price || 'Contact Shop'),
+                availability: updates.availability !== undefined ? updates.availability : (existing.availability || 'Confirm with Shop'),
+                image_url: updates.image_url !== undefined ? updates.image_url : existing.image_url
+            };
+
+            await pool.request()
+                .input('id', sql.Int, numericId)
+                .input('name', sql.NVarChar(200), merged.name)
+                .input('telugu_name', sql.NVarChar(200), merged.telugu_name)
+                .input('vehicle_type', sql.NVarChar(50), merged.vehicle_type)
+                .input('category', sql.NVarChar(100), merged.category)
+                .input('compatible_models', sql.NVarChar(500), merged.compatible_models)
+                .input('description', sql.NVarChar(sql.MAX), merged.description)
+                .input('price', sql.NVarChar(100), merged.price)
+                .input('availability', sql.NVarChar(50), merged.availability)
+                .input('image_url', sql.NVarChar(sql.MAX), merged.image_url)
+                .query(`
+                    UPDATE dbo.spare_parts
+                    SET name = @name,
+                        telugu_name = @telugu_name,
+                        vehicle_type = @vehicle_type,
+                        category = @category,
+                        compatible_models = @compatible_models,
+                        description = @description,
+                        price = @price,
+                        availability = @availability,
+                        image_url = @image_url,
+                        updated_at = SYSUTCDATETIME()
+                    WHERE id = @id;
+                `);
+
+            const refreshed = await pool.request()
+                .input('id', sql.Int, numericId)
+                .query(`SELECT TOP 1 * FROM dbo.spare_parts WHERE id = @id`);
+            return res.json({ success: true, catalogSource: 'catalog', data: mapLocalPart(refreshed.recordset[0]) });
+        }
+
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('spare_parts')
             .update(updates)
-            .eq('id', req.params.id)
+            .eq('id', rawId)
             .select()
             .single();
 
-        if (error) throw error;
-        return res.json({ success: true, data });
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Database tables are not enabled yet.' });
+            }
+            throw error;
+        }
+        return res.json({ success: true, catalogSource: 'supabase', data });
     } catch (err) {
         console.error('Owner update part error:', err.message);
         return res.status(500).json({ success: false, error: 'Failed to update spare part.' });
@@ -666,13 +954,29 @@ router.put('/parts/:id', async (req, res) => {
 
 router.delete('/parts/:id', async (req, res) => {
     try {
-        if (!isValidUuid(req.params.id)) {
+        const rawId = String(req.params.id || '').trim();
+        const isUuid = isValidUuid(rawId);
+        const isInt = isPositiveIntId(rawId);
+        if (!isUuid && !isInt) {
             return res.status(400).json({ success: false, error: 'Invalid spare part id.' });
         }
-        const admin = getSupabaseAdmin();
-        const { error } = await admin.from('spare_parts').delete().eq('id', req.params.id);
+
+        if (isInt) {
+            const numericId = parseInt(rawId, 10);
+            const pool = await poolPromise;
+            const del = await pool.request()
+                .input('id', sql.Int, numericId)
+                .query(`DELETE FROM dbo.spare_parts WHERE id = @id;`);
+            if (del.rowsAffected[0] === 0) {
+                return res.status(404).json({ success: false, error: 'Spare part not found.' });
+            }
+            return res.json({ success: true, catalogSource: 'catalog', message: 'Spare part deleted from catalog.' });
+        }
+
+        const db = getOwnerDbClient(req);
+        const { error } = await db.from('spare_parts').delete().eq('id', rawId);
         if (error) throw error;
-        return res.json({ success: true, message: 'Spare part deleted.' });
+        return res.json({ success: true, catalogSource: 'supabase', message: 'Spare part deleted.' });
     } catch (err) {
         console.error('Owner delete part error:', err.message);
         return res.status(500).json({ success: false, error: 'Failed to delete spare part.' });
@@ -683,13 +987,16 @@ router.delete('/parts/:id', async (req, res) => {
 router.get('/customers', async (req, res) => {
     try {
         const search = cleanText(req.query.search, 120).toLowerCase();
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('customers')
             .select('*')
             .order('created_at', { ascending: false });
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) return handleDbNotReady(res, { count: 0, data: [] });
+            throw error;
+        }
         let rows = data || [];
         if (search) {
             rows = rows.filter((c) =>
@@ -719,14 +1026,19 @@ router.post('/customers', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Enter a valid 10-digit customer phone number.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('customers')
             .insert({ full_name, phone_number, alternate_phone, vehicle_details, notes })
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Customer records require the Supabase customers table.' });
+            }
+            throw error;
+        }
         return res.status(201).json({ success: true, data });
     } catch (err) {
         console.error('Create customer error:', err.message);
@@ -745,8 +1057,8 @@ router.put('/customers/:id', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Valid name and phone number are required.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('customers')
             .update({
                 full_name,
@@ -759,7 +1071,12 @@ router.put('/customers/:id', async (req, res) => {
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Customer records require the Supabase customers table.' });
+            }
+            throw error;
+        }
         return res.json({ success: true, data });
     } catch (err) {
         console.error('Update customer error:', err.message);
@@ -772,12 +1089,17 @@ router.get('/customers/:id/history', async (req, res) => {
         if (!isValidUuid(req.params.id)) {
             return res.status(400).json({ success: false, error: 'Invalid customer id.' });
         }
-        const admin = getSupabaseAdmin();
+        const db = getOwnerDbClient(req);
         const [customerRes, paymentsRes] = await Promise.all([
-            admin.from('customers').select('*').eq('id', req.params.id).single(),
-            admin.from('payment_history').select('*').eq('customer_id', req.params.id).order('payment_date', { ascending: false })
+            db.from('customers').select('*').eq('id', req.params.id).single(),
+            db.from('payment_history').select('*').eq('customer_id', req.params.id).order('payment_date', { ascending: false })
         ]);
-        if (customerRes.error) throw customerRes.error;
+        if (customerRes.error) {
+            if (isMissingTableError(customerRes.error)) {
+                return handleDbNotReady(res, { customer: null, payments: [] });
+            }
+            throw customerRes.error;
+        }
         return res.json({
             success: true,
             customer: customerRes.data,
@@ -789,18 +1111,21 @@ router.get('/customers/:id/history', async (req, res) => {
     }
 });
 
-/* --- B. OFFLINE / MANUAL PAYMENT HISTORY (With Audited Corrections) --- */
+/* --- B. OFFLINE / MANUAL PAYMENT HISTORY (Kept protected & future-ready) --- */
 router.get('/payments', async (req, res) => {
     try {
         const search = cleanText(req.query.search, 120).toLowerCase();
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('payment_history')
             .select('*')
             .order('payment_date', { ascending: false })
             .order('created_at', { ascending: false });
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) return handleDbNotReady(res, { count: 0, data: [] });
+            throw error;
+        }
         let rows = data || [];
         if (search) {
             rows = rows.filter((p) =>
@@ -838,8 +1163,8 @@ router.post('/payments', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Payment description is required.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('payment_history')
             .insert({
                 customer_id,
@@ -856,7 +1181,12 @@ router.post('/payments', async (req, res) => {
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Payment management is coming soon.' });
+            }
+            throw error;
+        }
         return res.status(201).json({ success: true, data });
     } catch (err) {
         console.error('Create payment record error:', err.message);
@@ -902,15 +1232,20 @@ router.patch('/payments/:id', async (req, res) => {
             updates.payment_method = req.body.payment_method;
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('payment_history')
             .update(updates)
             .eq('id', req.params.id)
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Payment management is coming soon.' });
+            }
+            throw error;
+        }
         return res.json({ success: true, data });
     } catch (err) {
         console.error('Correct payment record error:', err.message);
@@ -918,14 +1253,15 @@ router.patch('/payments/:id', async (req, res) => {
     }
 });
 
-/* --- D. CUSTOMER REQUESTS --- */
+/* --- D. CUSTOMER REQUESTS (SUPABASE OR LIVE PUBLIC INQUIRY STORE) --- */
 router.get('/requests', async (req, res) => {
     try {
         const status = cleanText(req.query.status, 30);
         const search = cleanText(req.query.search, 120).toLowerCase();
-        const admin = getSupabaseAdmin();
+        const db = getOwnerDbClient(req);
 
-        let query = admin
+        let rows = [];
+        let query = db
             .from('customer_requests')
             .select('*')
             .order('created_at', { ascending: false });
@@ -935,9 +1271,25 @@ router.get('/requests', async (req, res) => {
         }
 
         const { data, error } = await query;
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                const pool = await poolPromise;
+                const rq = pool.request();
+                let sqlQ = `SELECT * FROM dbo.spare_part_requests WHERE 1=1`;
+                if (status && status !== 'All' && VALID_REQUEST_STATUSES.includes(status)) {
+                    rq.input('status', sql.NVarChar(50), status);
+                    sqlQ += ` AND status = @status`;
+                }
+                sqlQ += ` ORDER BY created_at DESC`;
+                const localRes = await rq.query(sqlQ);
+                rows = localRes.recordset || [];
+            } else {
+                throw error;
+            }
+        } else {
+            rows = data || [];
+        }
 
-        let rows = data || [];
         if (search) {
             rows = rows.filter((r) =>
                 [r.customer_name, r.mobile_number, r.part_name, r.vehicle_model, r.description]
@@ -953,9 +1305,13 @@ router.get('/requests', async (req, res) => {
 
 router.patch('/requests/:id', async (req, res) => {
     try {
-        if (!isValidUuid(req.params.id)) {
+        const rawId = String(req.params.id || '').trim();
+        const isUuid = isValidUuid(rawId);
+        const isInt = isPositiveIntId(rawId);
+        if (!isUuid && !isInt) {
             return res.status(400).json({ success: false, error: 'Invalid request id.' });
         }
+
         const updates = {};
         if (req.body.status !== undefined) {
             if (!VALID_REQUEST_STATUSES.includes(req.body.status)) {
@@ -967,15 +1323,36 @@ router.patch('/requests/:id', async (req, res) => {
             updates.owner_notes = cleanText(req.body.owner_notes, 800) || null;
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        if (isInt) {
+            const pool = await poolPromise;
+            const numericId = parseInt(rawId, 10);
+            const upd = await pool.request()
+                .input('id', sql.Int, numericId)
+                .input('status', sql.NVarChar(50), updates.status || 'Pending')
+                .query(`UPDATE dbo.spare_part_requests SET status = @status, updated_at = SYSUTCDATETIME() WHERE id = @id;`);
+            if (upd.rowsAffected[0] === 0) {
+                return res.status(404).json({ success: false, error: 'Customer request not found.' });
+            }
+            const ref = await pool.request()
+                .input('id', sql.Int, numericId)
+                .query(`SELECT TOP 1 * FROM dbo.spare_part_requests WHERE id = @id;`);
+            return res.json({ success: true, data: ref.recordset[0] });
+        }
+
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('customer_requests')
             .update(updates)
-            .eq('id', req.params.id)
+            .eq('id', rawId)
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            if (isMissingTableError(error)) {
+                return res.status(400).json({ success: false, error: 'Database tables are not enabled yet.' });
+            }
+            throw error;
+        }
         return res.json({ success: true, data });
     } catch (err) {
         console.error('Update request status error:', err.message);
@@ -983,7 +1360,7 @@ router.patch('/requests/:id', async (req, res) => {
     }
 });
 
-/* --- F. ACCOUNT SETTINGS (DISPLAY NAME, USERNAME, PASSWORD — NO ROLE CHANGES) --- */
+/* --- F. ACCOUNT SETTINGS --- */
 router.get('/profile', async (req, res) => {
     return res.json({
         success: true,
@@ -1001,8 +1378,15 @@ router.patch('/profile', async (req, res) => {
             return res.status(400).json({ success: false, error: 'Display name is required.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        if (req.ownerProfile.profile_source !== 'database') {
+            return res.status(400).json({
+                success: false,
+                error: 'No database table is connected yet. Update OWNER_DISPLAY_NAME in server environment variables.'
+            });
+        }
+
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('owner_profiles')
             .update({
                 display_name,
@@ -1017,7 +1401,7 @@ router.patch('/profile', async (req, res) => {
         if (error) throw error;
         return res.json({
             success: true,
-            profile: formatOwnerProfile(data)
+            profile: formatOwnerProfile(Object.assign({}, data, { profile_source: 'database' }))
         });
     } catch (err) {
         console.error('Update owner profile error:', err.message);
@@ -1043,7 +1427,13 @@ router.patch('/profile/username', loginLimiter, async (req, res) => {
             return res.status(400).json({ success: false, error: 'That is already your current username.' });
         }
 
-        // Re-authenticate current password via Supabase Auth
+        if (req.ownerProfile.profile_source !== 'database') {
+            return res.status(400).json({
+                success: false,
+                error: 'No database table is connected yet. Update OWNER_USERNAME in server environment variables to change the username.'
+            });
+        }
+
         const anon = getSupabaseAnon();
         const { error: authErr } = await anon.auth.signInWithPassword({
             email: normalizeEmail(req.ownerProfile.email),
@@ -1053,8 +1443,8 @@ router.patch('/profile/username', loginLimiter, async (req, res) => {
             return res.status(401).json({ success: false, error: 'Current password is incorrect.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { data, error } = await admin
+        const db = getOwnerDbClient(req);
+        const { data, error } = await db
             .from('owner_profiles')
             .update({ username: newUsername })
             .eq('id', req.ownerProfile.id)
@@ -1071,7 +1461,7 @@ router.patch('/profile/username', loginLimiter, async (req, res) => {
 
         return res.json({
             success: true,
-            profile: formatOwnerProfile(data),
+            profile: formatOwnerProfile(Object.assign({}, data, { profile_source: 'database' })),
             message: `Username updated to "${data.username}". Use it next time you sign in.`
         });
     } catch (err) {
@@ -1099,7 +1489,6 @@ router.patch('/profile/password', loginLimiter, async (req, res) => {
             return res.status(400).json({ success: false, error: 'New password must be different from your current password.' });
         }
 
-        // Re-verify current password via Supabase Auth
         const anon = getSupabaseAnon();
         const { error: authErr } = await anon.auth.signInWithPassword({
             email: normalizeEmail(req.ownerProfile.email),
@@ -1109,16 +1498,12 @@ router.patch('/profile/password', loginLimiter, async (req, res) => {
             return res.status(401).json({ success: false, error: 'Current password is incorrect.' });
         }
 
-        const admin = getSupabaseAdmin();
-        const { error: updateErr } = await admin.auth.admin.updateUserById(req.ownerUser.id, {
-            password: newPassword
-        });
+        const { error: updateErr } = await updateAuthenticatedUserPassword(req.ownerAccessToken, newPassword);
         if (updateErr) {
             console.error('Password update error:', updateErr.message);
             return res.status(400).json({ success: false, error: 'Unable to update password right now.' });
         }
 
-        // Issue a fresh session token so the owner stays smoothly signed in
         const { data: fresh } = await anon.auth.signInWithPassword({
             email: normalizeEmail(req.ownerProfile.email),
             password: newPassword

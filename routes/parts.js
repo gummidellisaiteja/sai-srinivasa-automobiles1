@@ -2,7 +2,7 @@
 
 const express = require('express');
 const { sql, poolPromise } = require('../config/db');
-const { requireSupabaseOwner, isPublicReadSupabaseConfigured, getSupabaseAdmin } = require('../config/supabase');
+const { requireSupabaseOwner, isPublicReadSupabaseConfigured, getSupabaseAnon } = require('../config/supabase');
 
 const router = express.Router();
 
@@ -49,8 +49,8 @@ router.get('/', async (req, res) => {
 
         // If Supabase is configured, serve live active catalog from Supabase
         if (isPublicReadSupabaseConfigured()) {
-            const admin = getSupabaseAdmin();
-            let sbQuery = admin
+            const anon = getSupabaseAnon();
+            let sbQuery = anon
                 .from('spare_parts')
                 .select('id, name, telugu_name, vehicle_type, category, compatible_models, description, price, availability, image_url, created_at, updated_at')
                 .eq('is_active', true)
@@ -133,8 +133,8 @@ router.get('/:id', async (req, res) => {
     try {
         const rawId = String(req.params.id || '').trim();
         if (isPublicReadSupabaseConfigured() && /^[0-9a-f-]{36}$/i.test(rawId)) {
-            const admin = getSupabaseAdmin();
-            const { data: row, error: sbErr } = await admin
+            const anon = getSupabaseAnon();
+            const { data: row, error: sbErr } = await anon
                 .from('spare_parts')
                 .select('id, name, telugu_name, vehicle_type, category, compatible_models, description, price, availability, image_url, created_at, updated_at')
                 .eq('id', rawId)

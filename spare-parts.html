@@ -19,12 +19,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="SaiAuto">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png">
+    <link rel="manifest" href="/manifest.json?v=9">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png?v=9">
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/pwa-512x512.png?v=9">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=9">
 
     <!-- Redesign Stylesheet -->
-    <link rel="stylesheet" href="/style.css?v=5">
+    <link rel="stylesheet" href="/style.css?v=9">
 </head>
 <body class="page-spare-parts">
 
@@ -49,10 +51,6 @@
             </nav>
 
             <div class="header-actions">
-                <button type="button" class="header-install-btn hidden" data-pwa-install-btn aria-label="Install Sai Srinivasa Automobiles App">
-                    <i class="fa-solid fa-download" aria-hidden="true"></i>
-                    <span>Install App</span>
-                </button>
                 <div class="lang-toggle" role="group" aria-label="Language switcher">
                     <button type="button" class="lang-btn lang-en-btn active" onclick="switchLanguage('en')">EN</button>
                     <button type="button" class="lang-btn lang-te-btn" onclick="switchLanguage('te')">తె</button>
@@ -379,7 +377,7 @@
             </button>
             <div class="modal-body">
                 <div class="modal-img-wrap">
-                    <img id="modalPartImg" src="" alt="Spare part preview" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src=getVehicleSVG('part');">
+                    <img id="modalPartImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Spare part preview" referrerpolicy="no-referrer" onerror="this.onerror=null; if (typeof getVehicleSVG === 'function') this.src=getVehicleSVG('part');">
                 </div>
                 <div class="modal-info">
                     <span class="modal-kicker"><span id="modalVehicleBadge">Two Wheeler</span> · <span id="modalCategoryBadge">Brake</span></span>
@@ -420,7 +418,7 @@
         </div>
     </div>
 
-    <script src="/pwa.js?v=5"></script>
-    <script src="/script.js?v=5"></script>
+    <script src="/pwa.js?v=9"></script>
+    <script src="/script.js?v=9"></script>
 </body>
 </html>

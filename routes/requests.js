@@ -1,6 +1,6 @@
 const express = require('express');
 const { sql, poolPromise } = require('../config/db');
-const { requireSupabaseOwner, isPublicReadSupabaseConfigured, getSupabaseAdmin } = require('../config/supabase');
+const { requireSupabaseOwner, isSupabaseAdminConfigured, getSupabaseAdmin } = require('../config/supabase');
 
 const router = express.Router();
 
@@ -84,8 +84,9 @@ async function handleCreateSparePartRequest(req, res) {
             });
         }
 
-        // If Supabase is configured, store customer inquiry in public.customer_requests
-        if (isPublicReadSupabaseConfigured()) {
+        // If Supabase admin is configured, store customer inquiry in public.customer_requests
+        // (uses server-side admin client to return the generated UUID because anon RLS blocks SELECT)
+        if (isSupabaseAdminConfigured()) {
             const admin = getSupabaseAdmin();
             const { data: sbRow, error: sbErr } = await admin
                 .from('customer_requests')

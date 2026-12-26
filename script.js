@@ -8,15 +8,39 @@ const WHATSAPP_BASE = `https://wa.me/91${PRIMARY_PHONE}`;
 const API_BASE = '/api';
 
 const IMG_ASSETS = {
-    bikeSvc: '/src/assets/images/two_wheeler_service_1798120848917.jpg',
-    carSpares: '/src/assets/images/four_wheeler_spares_1798120849025.jpg',
-    tractorWorks: '/src/assets/images/tractor_works_1798120849101.jpg',
-    shelf: '/src/assets/images/spare_parts_shelf_1798120847940.jpg',
-    filters: '/src/assets/images/engine_oil_filters_1798120851755.jpg',
+    brakePads: '/src/assets/images/part_brake_pads_1798309695880.jpg',
+    brakeShoes: '/src/assets/images/part_brake_shoes_1798309694271.jpg',
+    clutchPlates: '/src/assets/images/part_clutch_plates_1798309695446.jpg',
+    clutchCable: '/src/assets/images/part_cables_1798309715319.jpg',
+    accelCable: '/src/assets/images/part_accelerator_cable_1798309799236.jpg',
+    chainSprocket: '/src/assets/images/part_chain_sprocket_1798309695707.jpg',
+    airFilter: '/src/assets/images/part_air_filter_1798309694872.jpg',
+    oilFilter: '/src/assets/images/part_oil_filter_1798309694906.jpg',
+    sparkPlugs: '/src/assets/images/part_spark_plugs_1798309713927.jpg',
+    battery: '/src/assets/images/part_battery_1798309715558.jpg',
+    bulbs: '/src/assets/images/part_bulbs_1798309712969.jpg',
+    indicators: '/src/assets/images/part_indicators_1798309718405.jpg',
+    mirrors: '/src/assets/images/part_mirrors_1798309716215.jpg',
+    levers: '/src/assets/images/part_levers_1798309716331.jpg',
+    bearings: '/src/assets/images/part_bearings_1798309717414.jpg',
+    pistonKit: '/src/assets/images/part_piston_kit_1798309735772.jpg',
+    pistonRings: '/src/assets/images/part_piston_rings_1798309739539.jpg',
+    engineGaskets: '/src/assets/images/part_engine_gaskets_1798309742950.jpg',
+    shockAbsorber: '/src/assets/images/part_shock_absorber_1798309742945.jpg',
+    tyresTubes: '/src/assets/images/branded_tyres_clean_1798125125422.jpg',
+    electrical: '/src/assets/images/part_electrical_components_1798309738172.jpg',
+    brakeDiscPads: '/src/assets/images/part_brake_disc_pads_1798309743863.jpg',
+    clutchPressure: '/src/assets/images/part_clutch_pressure_plate_1798309740680.jpg',
+    fuelFilter: '/src/assets/images/part_fuel_filter_1798309744095.jpg',
+    engineMount: '/src/assets/images/part_engine_mount_1798309795632.jpg',
+    driveBelts: '/src/assets/images/part_drive_belts_1798309796485.jpg',
+    suspensionArm: '/src/assets/images/part_suspension_arm_1798309795498.jpg',
+    steeringParts: '/src/assets/images/part_steering_parts_1798309794773.jpg',
+    radiator: '/src/assets/images/part_radiator_1798309797901.jpg',
+    tractorBrake: '/src/assets/images/part_tractor_brake_1798309797422.jpg',
     tractorHyd: '/src/assets/images/tractor_hydraulic_1798120851677.jpg',
-    brakeClutch: '/src/assets/images/parts_brake_clutch_1798122717506.jpg',
-    drivetrain: '/src/assets/images/parts_drivetrain_engine_1798122718336.jpg',
-    elecSusp: '/src/assets/images/parts_electrical_suspension_1798122717667.jpg'
+    waterPump: '/src/assets/images/part_water_pump_1798309796779.jpg',
+    transmissionGears: '/src/assets/images/part_transmission_gears_1798309797261.jpg'
 };
 
 function makeFallbackPart(id, name, teluguName, vehicle, category, compatible, desc, image) {
@@ -36,59 +60,59 @@ function makeFallbackPart(id, name, teluguName, vehicle, category, compatible, d
 
 const fallbackSparePartsData = [
     // Two-Wheeler Parts (20)
-    makeFallbackPart(1, 'Brake Pads', 'బ్రేక్ ప్యాడ్స్', 'Two Wheeler', 'Brake', 'Hero Splendor, Honda Shine, Bajaj Pulsar, TVS Apache, Activa, Access', 'Disc brake pads offering reliable stopping grip and controlled heat dissipation for daily riding.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(2, 'Brake Shoes', 'బ్రేక్ షూస్', 'Two Wheeler', 'Brake', 'Hero HF Deluxe, Passion, Honda Activa, TVS Jupiter, Bajaj Platina', 'Front and rear drum brake shoes engineered for smooth, quiet braking on commuter bikes and scooters.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(3, 'Clutch Plates', 'క్లచ్ ప్లేట్స్', 'Two Wheeler', 'Clutch', 'Hero Splendor, Pulsar 150/180, Honda Unicorn, TVS Raider, Apache', 'Heat-resistant friction clutch plates for clean gear shifts and consistent engine pickup.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(4, 'Clutch Cables', 'క్లచ్ కేబుల్స్', 'Two Wheeler', 'Cables', 'Hero, Bajaj, Honda, TVS, Yamaha & Suzuki commuter models', 'Low-friction inner-wired clutch cables designed for smooth lever action and long service life.', IMG_ASSETS.bikeSvc),
-    makeFallbackPart(5, 'Accelerator Cables', 'యాక్సిలరేటర్ కేబుల్స్', 'Two Wheeler', 'Cables', 'Honda Activa, Dio, TVS Jupiter, Hero Splendor, Bajaj Pulsar', 'Responsive throttle cables built to resist stretching and weather wear in daily city and highway rides.', IMG_ASSETS.bikeSvc),
-    makeFallbackPart(6, 'Chains and Sprockets', 'చైన్ & స్ప్రోకెట్ కిట్', 'Two Wheeler', 'Drivetrain', 'Hero Splendor/Passion, Bajaj Pulsar, TVS Apache, Honda Shine/Unicorn', 'Matched roller drive chain and hardened front/rear sprocket kits for smooth power delivery.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(7, 'Air Filters', 'ఎయిర్ ఫిల్టర్లు', 'Two Wheeler', 'Filters', 'Honda Activa/Shine, Hero Splendor/Maestro, TVS Jupiter, Bajaj Pulsar', 'Pleated micro-mesh air filters keeping dust and road grit out of the engine intake.', IMG_ASSETS.filters),
-    makeFallbackPart(8, 'Oil Filters', 'ఆయిల్ ఫిల్టర్లు', 'Two Wheeler', 'Filters', 'Bajaj Pulsar/Discover, TVS Apache, Honda Unicorn, Yamaha FZ', 'Engine oil filter elements trapping fine metal particles to protect bearings and cylinder walls.', IMG_ASSETS.filters),
-    makeFallbackPart(9, 'Spark Plugs', 'స్పార్క్ ప్లగ్స్', 'Two Wheeler', 'Electrical', 'Most 100cc–200cc bikes and scooters (Hero, Honda, TVS, Bajaj, Yamaha)', 'Consistent ignition spark plugs supporting easy cold starts and efficient fuel combustion.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(10, 'Batteries', 'బ్యాటరీలు', 'Two Wheeler', 'Battery', 'Self-start motorcycles and gearless scooters (4Ah, 5Ah, 7Ah, 9Ah)', 'Maintenance-free 12V two-wheeler batteries for dependable starting power. Confirm size at shop.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(11, 'Bulbs', 'హెడ్‌లైట్ & టెయిల్ బల్బులు', 'Two Wheeler', 'Electrical', 'Standard halogen and LED sockets for commuter bikes and scooters', 'Replacement headlight, tail light, and instrument panel bulbs for clear night visibility.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(12, 'Indicators', 'ఇండికేటర్లు', 'Two Wheeler', 'Electrical', 'Hero, Honda, Bajaj, TVS, Royal Enfield & scooter turn lamps', 'Front and rear turn signal indicator assemblies with durable amber/clear lenses.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(13, 'Mirrors', 'సైడ్ మిర్రర్లు', 'Two Wheeler', 'Body & Controls', 'Left and right rear-view mirrors for bikes and scooters', 'Wide-angle vibration-resistant rear-view mirrors for safer traffic awareness.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(14, 'Levers', 'క్లచ్ & బ్రేక్ లీవర్లు', 'Two Wheeler', 'Body & Controls', 'Hero, Honda, Bajaj, TVS, Yamaha handlebar lever sets', 'Durable aluminum brake and clutch levers built for comfortable grip and exact fitment.', IMG_ASSETS.bikeSvc),
-    makeFallbackPart(15, 'Bearings', 'బేరింగ్స్', 'Two Wheeler', 'Bearings', 'Wheel hub, steering stem, crankshaft & engine shaft bearings', 'Precision sealed steel ball bearings reducing friction and wobble across wheel and engine assemblies.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(16, 'Piston Kits', 'పిస్టన్ కిట్లు', 'Two Wheeler', 'Engine', 'Popular 100cc–150cc two-wheeler engine rebuild sizes', 'Complete aluminum piston, pin, circlip, and ring kits for restoring engine compression.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(17, 'Engine Gaskets', 'ఇంజిన్ గ్యాస్కెట్లు', 'Two Wheeler', 'Engine', 'Hero, Honda, Bajaj, TVS single-cylinder engine overhaul kits', 'Full and top-end gasket sets engineered for oil-tight sealing during engine servicing.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(18, 'Suspension Components', 'సస్పెన్షన్ విడిభాగాలు', 'Two Wheeler', 'Suspension', 'Front fork oil seals, fork tubes, rear shock absorbers & bushes', 'Replacement suspension parts restoring ride comfort and road stability over rough surfaces.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(19, 'Tyres and Tubes', 'టైర్లు & ట్యూబ్‌లు', 'Two Wheeler', 'Tyres', 'Front and rear tube-type & tubeless scooter and bike sizes', 'High-grip tyres and durable butyl inner tubes suited for rural and highway roads.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(20, 'Electrical Components', 'ఎలక్ట్రికల్ విడిభాగాలు', 'Two Wheeler', 'Electrical', 'Regulator rectifiers, CDI/ECU units, ignition coils, switches & relays', 'Essential electrical replacement parts for charging, ignition, horn, and lighting circuits.', IMG_ASSETS.shelf),
+    makeFallbackPart(1, 'Brake Pads', 'బ్రేక్ ప్యాడ్స్', 'Two Wheeler', 'Brake', 'Hero Splendor, Honda Shine, Bajaj Pulsar, TVS Apache, Activa, Access', 'Disc brake pads offering reliable stopping grip and controlled heat dissipation for daily riding.', IMG_ASSETS.brakePads),
+    makeFallbackPart(2, 'Brake Shoes', 'బ్రేక్ షూస్', 'Two Wheeler', 'Brake', 'Hero HF Deluxe, Passion, Honda Activa, TVS Jupiter, Bajaj Platina', 'Front and rear drum brake shoes engineered for smooth, quiet braking on commuter bikes and scooters.', IMG_ASSETS.brakeShoes),
+    makeFallbackPart(3, 'Clutch Plates', 'క్లచ్ ప్లేట్స్', 'Two Wheeler', 'Clutch', 'Hero Splendor, Pulsar 150/180, Honda Unicorn, TVS Raider, Apache', 'Heat-resistant friction clutch plates for clean gear shifts and consistent engine pickup.', IMG_ASSETS.clutchPlates),
+    makeFallbackPart(4, 'Clutch Cables', 'క్లచ్ కేబుల్స్', 'Two Wheeler', 'Cables', 'Hero, Bajaj, Honda, TVS, Yamaha & Suzuki commuter models', 'Low-friction inner-wired clutch cables designed for smooth lever action and long service life.', IMG_ASSETS.clutchCable),
+    makeFallbackPart(5, 'Accelerator Cables', 'యాక్సిలరేటర్ కేబుల్స్', 'Two Wheeler', 'Cables', 'Honda Activa, Dio, TVS Jupiter, Hero Splendor, Bajaj Pulsar', 'Responsive throttle cables built to resist stretching and weather wear in daily city and highway rides.', IMG_ASSETS.accelCable),
+    makeFallbackPart(6, 'Chains and Sprockets', 'చైన్ & స్ప్రోకెట్ కిట్', 'Two Wheeler', 'Drivetrain', 'Hero Splendor/Passion, Bajaj Pulsar, TVS Apache, Honda Shine/Unicorn', 'Matched roller drive chain and hardened front/rear sprocket kits for smooth power delivery.', IMG_ASSETS.chainSprocket),
+    makeFallbackPart(7, 'Air Filters', 'ఎయిర్ ఫిల్టర్లు', 'Two Wheeler', 'Filters', 'Honda Activa/Shine, Hero Splendor/Maestro, TVS Jupiter, Bajaj Pulsar', 'Pleated micro-mesh air filters keeping dust and road grit out of the engine intake.', IMG_ASSETS.airFilter),
+    makeFallbackPart(8, 'Oil Filters', 'ఆయిల్ ఫిల్టర్లు', 'Two Wheeler', 'Filters', 'Bajaj Pulsar/Discover, TVS Apache, Honda Unicorn, Yamaha FZ', 'Engine oil filter elements trapping fine metal particles to protect bearings and cylinder walls.', IMG_ASSETS.oilFilter),
+    makeFallbackPart(9, 'Spark Plugs', 'స్పార్క్ ప్లగ్స్', 'Two Wheeler', 'Electrical', 'Most 100cc–200cc bikes and scooters (Hero, Honda, TVS, Bajaj, Yamaha)', 'Consistent ignition spark plugs supporting easy cold starts and efficient fuel combustion.', IMG_ASSETS.sparkPlugs),
+    makeFallbackPart(10, 'Batteries', 'బ్యాటరీలు', 'Two Wheeler', 'Battery', 'Self-start motorcycles and gearless scooters (4Ah, 5Ah, 7Ah, 9Ah)', 'Maintenance-free 12V two-wheeler batteries for dependable starting power. Confirm size at shop.', IMG_ASSETS.battery),
+    makeFallbackPart(11, 'Bulbs', 'హెడ్‌లైట్ & టెయిల్ బల్బులు', 'Two Wheeler', 'Electrical', 'Standard halogen and LED sockets for commuter bikes and scooters', 'Replacement headlight, tail light, and instrument panel bulbs for clear night visibility.', IMG_ASSETS.bulbs),
+    makeFallbackPart(12, 'Indicators', 'ఇండికేటర్లు', 'Two Wheeler', 'Electrical', 'Hero, Honda, Bajaj, TVS, Royal Enfield & scooter turn lamps', 'Front and rear turn signal indicator assemblies with durable amber/clear lenses.', IMG_ASSETS.indicators),
+    makeFallbackPart(13, 'Mirrors', 'సైడ్ మిర్రర్లు', 'Two Wheeler', 'Body & Controls', 'Left and right rear-view mirrors for bikes and scooters', 'Wide-angle vibration-resistant rear-view mirrors for safer traffic awareness.', IMG_ASSETS.mirrors),
+    makeFallbackPart(14, 'Levers', 'క్లచ్ & బ్రేక్ లీవర్లు', 'Two Wheeler', 'Body & Controls', 'Hero, Honda, Bajaj, TVS, Yamaha handlebar lever sets', 'Durable aluminum brake and clutch levers built for comfortable grip and exact fitment.', IMG_ASSETS.levers),
+    makeFallbackPart(15, 'Bearings', 'బేరింగ్స్', 'Two Wheeler', 'Bearings', 'Wheel hub, steering stem, crankshaft & engine shaft bearings', 'Precision sealed steel ball bearings reducing friction and wobble across wheel and engine assemblies.', IMG_ASSETS.bearings),
+    makeFallbackPart(16, 'Piston Kits', 'పిస్టన్ కిట్లు', 'Two Wheeler', 'Engine', 'Popular 100cc–150cc two-wheeler engine rebuild sizes', 'Complete aluminum piston, pin, circlip, and ring kits for restoring engine compression.', IMG_ASSETS.pistonKit),
+    makeFallbackPart(17, 'Engine Gaskets', 'ఇంజిన్ గ్యాస్కెట్లు', 'Two Wheeler', 'Engine', 'Hero, Honda, Bajaj, TVS single-cylinder engine overhaul kits', 'Full and top-end gasket sets engineered for oil-tight sealing during engine servicing.', IMG_ASSETS.engineGaskets),
+    makeFallbackPart(18, 'Suspension Components', 'సస్పెన్షన్ విడిభాగాలు', 'Two Wheeler', 'Suspension', 'Front fork oil seals, fork tubes, rear shock absorbers & bushes', 'Replacement suspension parts restoring ride comfort and road stability over rough surfaces.', IMG_ASSETS.shockAbsorber),
+    makeFallbackPart(19, 'Tyres and Tubes', 'టైర్లు & ట్యూబ్‌లు', 'Two Wheeler', 'Tyres', 'Front and rear tube-type & tubeless scooter and bike sizes', 'High-grip tyres and durable butyl inner tubes suited for rural and highway roads.', IMG_ASSETS.tyresTubes),
+    makeFallbackPart(20, 'Electrical Components', 'ఎలక్ట్రికల్ విడిభాగాలు', 'Two Wheeler', 'Electrical', 'Regulator rectifiers, CDI/ECU units, ignition coils, switches & relays', 'Essential electrical replacement parts for charging, ignition, horn, and lighting circuits.', IMG_ASSETS.electrical),
     // Four-Wheeler Spare Parts (16 — parts only)
-    makeFallbackPart(21, 'Brake Pads and Discs', 'కార్ బ్రేక్ ప్యాడ్స్ & డిస్కులు', 'Four Wheeler', 'Brake', 'Maruti Suzuki, Hyundai, Tata, Mahindra, Honda & Toyota passenger cars', 'Front/rear brake pad sets and ventilated brake discs. Spare parts only — car repairing not offered.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(22, 'Clutch Kits', 'కార్ క్లచ్ కిట్లు', 'Four Wheeler', 'Clutch', 'Swift, Dzire, WagonR, i10, i20, Tiago, Bolero & popular hatchbacks/sedans', 'Matched clutch disc, pressure plate, and release bearing kits. Spare parts only.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(23, 'Air Filters', 'కార్ ఎయిర్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Petrol and diesel passenger cars & utility vehicles', 'OEM-grade pleated air filters maintaining clean airflow for engine performance. Spare parts only.', IMG_ASSETS.filters),
-    makeFallbackPart(24, 'Oil Filters', 'కార్ ఆయిల్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Maruti, Hyundai, Tata, Mahindra, Ford, Honda & Toyota engines', 'Spin-on and cartridge oil filters engineered for clean engine lubrication. Spare parts only.', IMG_ASSETS.filters),
-    makeFallbackPart(25, 'Fuel Filters', 'కార్ ఫ్యూయల్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Diesel and petrol four-wheeler fuel injection systems', 'High-efficiency fuel filters protecting injectors and pumps from moisture and debris. Spare parts only.', IMG_ASSETS.filters),
-    makeFallbackPart(26, 'Engine Mounts', 'ఇంజిన్ మౌంట్లు', 'Four Wheeler', 'Engine', 'Popular hatchback, sedan, and MUV models', 'Rubber-to-metal engine and gearbox mounts reducing cabin vibration and engine movement. Spare parts only.', IMG_ASSETS.carSpares),
-    makeFallbackPart(27, 'Belts', 'కార్ బెల్టులు (V-బెల్ట్ / టైమింగ్)', 'Four Wheeler', 'Belts', 'Alternator, AC, serpentine, fan & timing belt replacements', 'Reinforced EPDM drive and timing belts for reliable accessory and engine timing operation. Spare parts only.', IMG_ASSETS.carSpares),
-    makeFallbackPart(28, 'Bearings', 'కార్ బేరింగ్స్', 'Four Wheeler', 'Bearings', 'Wheel hub bearings, alternator, tensioner & clutch release bearings', 'Precision-ground automotive bearings supporting quiet, low-friction rotation. Spare parts only.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(29, 'Spark Plugs', 'కార్ స్పార్క్ ప్లగ్స్', 'Four Wheeler', 'Electrical', 'Petrol passenger cars (Maruti, Hyundai, Honda, Tata, Toyota)', 'Copper and iridium-tip spark plug replacements for smooth idling and ignition. Spare parts only.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(30, 'Suspension Components', 'కార్ సస్పెన్షన్ విడిభాగాలు', 'Four Wheeler', 'Suspension', 'Lower arms, ball joints, link rods, bushes & stabilizer components', 'Heavy-duty underbody suspension parts maintaining wheel alignment and ride balance. Spare parts only.', IMG_ASSETS.carSpares),
-    makeFallbackPart(31, 'Shock Absorbers', 'షాక్ అబ్జార్బర్లు', 'Four Wheeler', 'Suspension', 'Front MacPherson struts and rear hydraulic/gas shock absorbers', 'Damping struts and shock absorbers built for smooth handling across uneven roads. Spare parts only.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(32, 'Steering Components', 'స్టీరింగ్ విడిభాగాలు', 'Four Wheeler', 'Steering', 'Tie rod ends, rack ends, steering boots & power steering parts', 'Accurate steering linkage components restoring responsive vehicle control. Spare parts only.', IMG_ASSETS.carSpares),
-    makeFallbackPart(33, 'Radiator Components', 'రేడియేటర్ విడిభాగాలు', 'Four Wheeler', 'Cooling', 'Radiator caps, cooling fan motors, hoses, thermostats & coolant tanks', 'Cooling system replacement parts helping prevent engine overheating. Spare parts only.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(34, 'Batteries', 'కార్ బ్యాటరీలు', 'Four Wheeler', 'Battery', '12V petrol and diesel passenger vehicle battery ratings', 'Sealed automotive starting batteries for reliable cranking power. Confirm Ah rating at shop.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(35, 'Electrical Components', 'కార్ ఎలక్ట్రికల్ విడిభాగాలు', 'Four Wheeler', 'Electrical', 'Relays, fuses, sensors, switches, bulbs, wiper motors & horn sets', 'Reliable electrical spare parts for lighting, ignition, and cabin controls. Spare parts only.', IMG_ASSETS.shelf),
-    makeFallbackPart(36, 'Engine Gaskets', 'కార్ ఇంజిన్ గ్యాస్కెట్లు', 'Four Wheeler', 'Engine', 'Cylinder head gaskets, valve cover gaskets, sump & manifold seals', 'Multi-layer steel and composite gaskets ensuring leak-free engine seals. Spare parts only.', IMG_ASSETS.drivetrain),
+    makeFallbackPart(21, 'Brake Pads and Discs', 'కార్ బ్రేక్ ప్యాడ్స్ & డిస్కులు', 'Four Wheeler', 'Brake', 'Maruti Suzuki, Hyundai, Tata, Mahindra, Honda & Toyota passenger cars', 'Front/rear brake pad sets and ventilated brake discs. Spare parts only — car repairing not offered.', IMG_ASSETS.brakeDiscPads),
+    makeFallbackPart(22, 'Clutch Kits', 'కార్ క్లచ్ కిట్లు', 'Four Wheeler', 'Clutch', 'Swift, Dzire, WagonR, i10, i20, Tiago, Bolero & popular hatchbacks/sedans', 'Matched clutch disc, pressure plate, and release bearing kits. Spare parts only.', IMG_ASSETS.clutchPressure),
+    makeFallbackPart(23, 'Air Filters', 'కార్ ఎయిర్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Petrol and diesel passenger cars & utility vehicles', 'OEM-grade pleated air filters maintaining clean airflow for engine performance. Spare parts only.', IMG_ASSETS.airFilter),
+    makeFallbackPart(24, 'Oil Filters', 'కార్ ఆయిల్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Maruti, Hyundai, Tata, Mahindra, Ford, Honda & Toyota engines', 'Spin-on and cartridge oil filters engineered for clean engine lubrication. Spare parts only.', IMG_ASSETS.oilFilter),
+    makeFallbackPart(25, 'Fuel Filters', 'కార్ ఫ్యూయల్ ఫిల్టర్లు', 'Four Wheeler', 'Filters', 'Diesel and petrol four-wheeler fuel injection systems', 'High-efficiency fuel filters protecting injectors and pumps from moisture and debris. Spare parts only.', IMG_ASSETS.fuelFilter),
+    makeFallbackPart(26, 'Engine Mounts', 'ఇంజిన్ మౌంట్లు', 'Four Wheeler', 'Engine', 'Popular hatchback, sedan, and MUV models', 'Rubber-to-metal engine and gearbox mounts reducing cabin vibration and engine movement. Spare parts only.', IMG_ASSETS.engineMount),
+    makeFallbackPart(27, 'Belts', 'కార్ బెల్టులు (V-బెల్ట్ / టైమింగ్)', 'Four Wheeler', 'Belts', 'Alternator, AC, serpentine, fan & timing belt replacements', 'Reinforced EPDM drive and timing belts for reliable accessory and engine timing operation. Spare parts only.', IMG_ASSETS.driveBelts),
+    makeFallbackPart(28, 'Bearings', 'కార్ బేరింగ్స్', 'Four Wheeler', 'Bearings', 'Wheel hub bearings, alternator, tensioner & clutch release bearings', 'Precision-ground automotive bearings supporting quiet, low-friction rotation. Spare parts only.', IMG_ASSETS.bearings),
+    makeFallbackPart(29, 'Spark Plugs', 'కార్ స్పార్క్ ప్లగ్స్', 'Four Wheeler', 'Electrical', 'Petrol passenger cars (Maruti, Hyundai, Honda, Tata, Toyota)', 'Copper and iridium-tip spark plug replacements for smooth idling and ignition. Spare parts only.', IMG_ASSETS.sparkPlugs),
+    makeFallbackPart(30, 'Suspension Components', 'కార్ సస్పెన్షన్ విడిభాగాలు', 'Four Wheeler', 'Suspension', 'Lower arms, ball joints, link rods, bushes & stabilizer components', 'Heavy-duty underbody suspension parts maintaining wheel alignment and ride balance. Spare parts only.', IMG_ASSETS.suspensionArm),
+    makeFallbackPart(31, 'Shock Absorbers', 'షాక్ అబ్జార్బర్లు', 'Four Wheeler', 'Suspension', 'Front MacPherson struts and rear hydraulic/gas shock absorbers', 'Damping struts and shock absorbers built for smooth handling across uneven roads. Spare parts only.', IMG_ASSETS.shockAbsorber),
+    makeFallbackPart(32, 'Steering Components', 'స్టీరింగ్ విడిభాగాలు', 'Four Wheeler', 'Steering', 'Tie rod ends, rack ends, steering boots & power steering parts', 'Accurate steering linkage components restoring responsive vehicle control. Spare parts only.', IMG_ASSETS.steeringParts),
+    makeFallbackPart(33, 'Radiator Components', 'రేడియేటర్ విడిభాగాలు', 'Four Wheeler', 'Cooling', 'Radiator caps, cooling fan motors, hoses, thermostats & coolant tanks', 'Cooling system replacement parts helping prevent engine overheating. Spare parts only.', IMG_ASSETS.radiator),
+    makeFallbackPart(34, 'Batteries', 'కార్ బ్యాటరీలు', 'Four Wheeler', 'Battery', '12V petrol and diesel passenger vehicle battery ratings', 'Sealed automotive starting batteries for reliable cranking power. Confirm Ah rating at shop.', IMG_ASSETS.battery),
+    makeFallbackPart(35, 'Electrical Components', 'కార్ ఎలక్ట్రికల్ విడిభాగాలు', 'Four Wheeler', 'Electrical', 'Relays, fuses, sensors, switches, bulbs, wiper motors & horn sets', 'Reliable electrical spare parts for lighting, ignition, and cabin controls. Spare parts only.', IMG_ASSETS.electrical),
+    makeFallbackPart(36, 'Engine Gaskets', 'కార్ ఇంజిన్ గ్యాస్కెట్లు', 'Four Wheeler', 'Engine', 'Cylinder head gaskets, valve cover gaskets, sump & manifold seals', 'Multi-layer steel and composite gaskets ensuring leak-free engine seals. Spare parts only.', IMG_ASSETS.engineGaskets),
     // Tractor Parts (15)
-    makeFallbackPart(37, 'Clutch Plates', 'ట్రాక్టర్ క్లచ్ ప్లేట్స్', 'Tractor', 'Clutch', 'Mahindra, John Deere, Swaraj, Massey Ferguson, Sonalika, Eicher', 'Heavy-duty single and dual-stage tractor clutch plates for high torque agricultural field work.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(38, 'Pressure Plates', 'ప్రెషర్ ప్లేట్స్', 'Tractor', 'Clutch', 'Mahindra 275/575, Swaraj 744, Massey Ferguson, John Deere, Sonalika', 'Balanced clutch pressure plate assemblies designed for heavy trailer pulling and ploughing loads.', IMG_ASSETS.brakeClutch),
-    makeFallbackPart(39, 'Brake Components', 'ట్రాక్టర్ బ్రేక్ విడిభాగాలు', 'Tractor', 'Brake', 'Oil-immersed brake discs, brake shoes, actuators & linkage kits', 'Reliable stopping parts engineered for wet and dry tractor braking systems.', IMG_ASSETS.brakeClutch),
+    makeFallbackPart(37, 'Clutch Plates', 'ట్రాక్టర్ క్లచ్ ప్లేట్స్', 'Tractor', 'Clutch', 'Mahindra, John Deere, Swaraj, Massey Ferguson, Sonalika, Eicher', 'Heavy-duty single and dual-stage tractor clutch plates for high torque agricultural field work.', IMG_ASSETS.clutchPlates),
+    makeFallbackPart(38, 'Pressure Plates', 'ప్రెషర్ ప్లేట్స్', 'Tractor', 'Clutch', 'Mahindra 275/575, Swaraj 744, Massey Ferguson, John Deere, Sonalika', 'Balanced clutch pressure plate assemblies designed for heavy trailer pulling and ploughing loads.', IMG_ASSETS.clutchPressure),
+    makeFallbackPart(39, 'Brake Components', 'ట్రాక్టర్ బ్రేక్ విడిభాగాలు', 'Tractor', 'Brake', 'Oil-immersed brake discs, brake shoes, actuators & linkage kits', 'Reliable stopping parts engineered for wet and dry tractor braking systems.', IMG_ASSETS.tractorBrake),
     makeFallbackPart(40, 'Hydraulic Components', 'ట్రాక్టర్ హైడ్రాలిక్ విడిభాగాలు', 'Tractor', 'Hydraulics', 'Hydraulic pumps, lift cover kits, control valves, seals & O-rings', 'Heavy-duty hydraulic components supporting smooth implement lifting and draft control.', IMG_ASSETS.tractorHyd),
-    makeFallbackPart(41, 'Steering Components', 'ట్రాక్టర్ స్టీరింగ్ విడిభాగాలు', 'Tractor', 'Steering', 'Spindles, drag links, tie rod ends, power steering cylinders & kits', 'Rugged mechanical and power steering components built for demanding field terrain.', IMG_ASSETS.tractorWorks),
-    makeFallbackPart(42, 'Engine Filters', 'ట్రాక్టర్ ఇంజిన్ ఫిల్టర్లు', 'Tractor', 'Filters', 'Air, oil, primary/secondary diesel & hydraulic tractor filter elements', 'Heavy-duty filtration elements safeguarding diesel tractor engines in dusty farm conditions.', IMG_ASSETS.filters),
-    makeFallbackPart(43, 'Pistons', 'ట్రాక్టర్ పిస్టన్లు', 'Tractor', 'Engine', 'Leading Indian & utility diesel tractor engine series', 'High-strength diesel engine pistons designed for endurance under sustained heavy loads.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(44, 'Rings', 'ట్రాక్టర్ పిస్టన్ రింగులు', 'Tractor', 'Engine', 'Compression and oil-control piston ring sets for tractor engines', 'Precision-matched engine ring sets maintaining combustion seal and reducing oil consumption.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(45, 'Bearings', 'ట్రాక్టర్ బేరింగ్స్', 'Tractor', 'Bearings', 'Axle, gearbox, wheel hub, differential & PTO shaft bearings', 'Heavy-load tapered roller and ball bearings suited for agricultural machinery stresses.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(46, 'Gaskets', 'ట్రాక్టర్ గ్యాస్కెట్లు', 'Tractor', 'Engine', 'Head gaskets, overhaul kits, oil sump & hydraulic housing gaskets', 'High-pressure diesel engine and transmission sealing gasket sets.', IMG_ASSETS.drivetrain),
-    makeFallbackPart(47, 'Water Pumps', 'ట్రాక్టర్ వాటర్ పంపులు', 'Tractor', 'Cooling', 'Mahindra, Swaraj, John Deere, Massey Ferguson & Sonalika models', 'Cast-iron and precision-impeller coolant water pumps preventing overheating during long hours.', IMG_ASSETS.elecSusp),
-    makeFallbackPart(48, 'Radiator Components', 'ట్రాక్టర్ రేడియేటర్ విడిభాగాలు', 'Tractor', 'Cooling', 'Radiator hoses, pressure caps, cooling fans, cores & thermostats', 'Durable tractor cooling system spares built to perform in peak summer farming seasons.', IMG_ASSETS.tractorHyd),
-    makeFallbackPart(49, 'Electrical Components', 'ట్రాక్టర్ ఎలక్ట్రికల్ విడిభాగాలు', 'Tractor', 'Electrical', 'Starter motors, alternators, solenoids, switches, lamps & wiring', 'Rugged 12V electrical replacements supporting tractor ignition and field lighting.', IMG_ASSETS.shelf),
-    makeFallbackPart(50, 'Belts', 'ట్రాక్టర్ ఫ్యాన్ & డ్రైవ్ బెల్టులు', 'Tractor', 'Belts', 'Fan belts, alternator belts & heavy-duty auxiliary V-belts', 'Heat- and dust-resistant drive belts sized for major tractor engine layouts.', IMG_ASSETS.tractorWorks),
-    makeFallbackPart(51, 'Transmission Components', 'ట్రాక్టర్ ట్రాన్స్‌మిషన్ విడిభాగాలు', 'Tractor', 'Transmission', 'Gear shafts, synchro rings, PTO couplings, oil seals & crown wheels', 'Precision drivetrain and gearbox spare parts supporting smooth multi-speed tractor operation.', IMG_ASSETS.tractorWorks)
+    makeFallbackPart(41, 'Steering Components', 'ట్రాక్టర్ స్టీరింగ్ విడిభాగాలు', 'Tractor', 'Steering', 'Spindles, drag links, tie rod ends, power steering cylinders & kits', 'Rugged mechanical and power steering components built for demanding field terrain.', IMG_ASSETS.steeringParts),
+    makeFallbackPart(42, 'Engine Filters', 'ట్రాక్టర్ ఇంజిన్ ఫిల్టర్లు', 'Tractor', 'Filters', 'Air, oil, primary/secondary diesel & hydraulic tractor filter elements', 'Heavy-duty filtration elements safeguarding diesel tractor engines in dusty farm conditions.', IMG_ASSETS.fuelFilter),
+    makeFallbackPart(43, 'Pistons', 'ట్రాక్టర్ పిస్టన్లు', 'Tractor', 'Engine', 'Leading Indian & utility diesel tractor engine series', 'High-strength diesel engine pistons designed for endurance under sustained heavy loads.', IMG_ASSETS.pistonKit),
+    makeFallbackPart(44, 'Rings', 'ట్రాక్టర్ పిస్టన్ రింగులు', 'Tractor', 'Engine', 'Compression and oil-control piston ring sets for tractor engines', 'Precision-matched engine ring sets maintaining combustion seal and reducing oil consumption.', IMG_ASSETS.pistonRings),
+    makeFallbackPart(45, 'Bearings', 'ట్రాక్టర్ బేరింగ్స్', 'Tractor', 'Bearings', 'Axle, gearbox, wheel hub, differential & PTO shaft bearings', 'Heavy-load tapered roller and ball bearings suited for agricultural machinery stresses.', IMG_ASSETS.bearings),
+    makeFallbackPart(46, 'Gaskets', 'ట్రాక్టర్ గ్యాస్కెట్లు', 'Tractor', 'Engine', 'Head gaskets, overhaul kits, oil sump & hydraulic housing gaskets', 'High-pressure diesel engine and transmission sealing gasket sets.', IMG_ASSETS.engineGaskets),
+    makeFallbackPart(47, 'Water Pumps', 'ట్రాక్టర్ వాటర్ పంపులు', 'Tractor', 'Cooling', 'Mahindra, Swaraj, John Deere, Massey Ferguson & Sonalika models', 'Cast-iron and precision-impeller coolant water pumps preventing overheating during long hours.', IMG_ASSETS.waterPump),
+    makeFallbackPart(48, 'Radiator Components', 'ట్రాక్టర్ రేడియేటర్ విడిభాగాలు', 'Tractor', 'Cooling', 'Radiator hoses, pressure caps, cooling fans, cores & thermostats', 'Durable tractor cooling system spares built to perform in peak summer farming seasons.', IMG_ASSETS.radiator),
+    makeFallbackPart(49, 'Electrical Components', 'ట్రాక్టర్ ఎలక్ట్రికల్ విడిభాగాలు', 'Tractor', 'Electrical', 'Starter motors, alternators, solenoids, switches, lamps & wiring', 'Rugged 12V electrical replacements supporting tractor ignition and field lighting.', IMG_ASSETS.electrical),
+    makeFallbackPart(50, 'Belts', 'ట్రాక్టర్ ఫ్యాన్ & డ్రైవ్ బెల్టులు', 'Tractor', 'Belts', 'Fan belts, alternator belts & heavy-duty auxiliary V-belts', 'Heat- and dust-resistant drive belts sized for major tractor engine layouts.', IMG_ASSETS.driveBelts),
+    makeFallbackPart(51, 'Transmission Components', 'ట్రాక్టర్ ట్రాన్స్‌మిషన్ విడిభాగాలు', 'Tractor', 'Transmission', 'Gear shafts, synchro rings, PTO couplings, oil seals & crown wheels', 'Precision drivetrain and gearbox spare parts supporting smooth multi-speed tractor operation.', IMG_ASSETS.transmissionGears)
 ];
 
 let sparePartsData = [];
@@ -173,7 +197,7 @@ const translations = {
         disclaimerText: 'Contact shop for live stock &amp; pricing',
         noResultsTitle: 'Part not found in our online catalog.',
         noResultsDesc: 'Contact us directly — we keep additional stock at our shop and can source most parts quickly.',
-        btnExploreMoreParts: 'View Full Spare Parts Catalog',
+        btnExploreMoreParts: 'View All Spare Parts',
         cantFindTitle: "Can't find your part?",
         cantFindDesc: 'Call or message us on WhatsApp with your vehicle model and part name.',
         reqKicker: 'Quick Enquiry',
@@ -340,7 +364,7 @@ const translations = {
         disclaimerText: 'స్టాక్ &amp; ధర కోసం షాప్ ను సంప్రదించండి',
         noResultsTitle: 'ఆన్‌లైన్ క్యాటలాగ్‌లో ఈ పార్ట్ దొరకలేదు.',
         noResultsDesc: 'దయచేసి నేరుగా మమ్మల్ని సంప్రదించండి. షాప్ వద్ద అదనపు స్టాక్ ఉంది మరియు అవసరమైన పార్ట్ త్వరగా తెప్పించగలము.',
-        btnExploreMoreParts: 'పూర్తి క్యాటలాగ్ చూడండి',
+        btnExploreMoreParts: 'అన్ని స్పేర్ పార్ట్స్ చూడండి',
         cantFindTitle: 'మీకు కావలసిన పార్ట్ దొరకలేదా?',
         cantFindDesc: 'వాహనం మోడల్ మరియు పార్ట్ పేరుతో కాల్ లేదా వాట్సాప్ చేయండి.',
         reqKicker: 'త్వరిత విచారణ',
@@ -751,11 +775,26 @@ function renderCatalogGrid(partsList) {
 
     let items = partsList;
     if (isHomepage && !hasActiveFilter) {
-        // Balanced homepage preview: 4 Two-Wheeler, 4 Four-Wheeler, 4 Tractor
-        const bikes = partsList.filter(p => p.vehicle === 'Two Wheeler').slice(0, 4);
-        const cars = partsList.filter(p => p.vehicle === 'Four Wheeler').slice(0, 4);
-        const tractors = partsList.filter(p => p.vehicle === 'Tractor').slice(0, 4);
-        items = [...bikes, ...cars, ...tractors];
+        // Featured homepage preview: exactly 8 iconic spare parts (3 Two-Wheeler, 3 Four-Wheeler, 2 Tractor)
+        const FEATURED_HOME_IDS = ['1', '6', '19', '21', '23', '34', '40', '47'];
+        const picked = [];
+        const usedIds = new Set();
+        for (const fid of FEATURED_HOME_IDS) {
+            const found = partsList.find(p => String(p.id) === fid);
+            if (found && !usedIds.has(String(found.id))) {
+                picked.push(found);
+                usedIds.add(String(found.id));
+            }
+        }
+        if (picked.length < 8) {
+            const remaining = partsList.filter(p => !usedIds.has(String(p.id)));
+            for (const p of remaining) {
+                if (picked.length >= 8) break;
+                picked.push(p);
+                usedIds.add(String(p.id));
+            }
+        }
+        items = picked.slice(0, 8);
     }
 
     if (countEl) {

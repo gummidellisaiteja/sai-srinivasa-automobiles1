@@ -19,12 +19,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="SaiAuto">
-    <link rel="manifest" href="/manifest.json">
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png">
+    <link rel="manifest" href="/manifest.json?v=9">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png?v=9">
+    <link rel="icon" type="image/png" sizes="512x512" href="/icons/pwa-512x512.png?v=9">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=9">
 
     <!-- Redesign Stylesheet -->
-    <link rel="stylesheet" href="/style.css?v=5">
+    <link rel="stylesheet" href="/style.css?v=9">
 </head>
 <body class="page-home">
 
@@ -49,10 +51,6 @@
             </nav>
 
             <div class="header-actions">
-                <button type="button" class="header-install-btn hidden" data-pwa-install-btn aria-label="Install Sai Srinivasa Automobiles App">
-                    <i class="fa-solid fa-download" aria-hidden="true"></i>
-                    <span>Install App</span>
-                </button>
                 <div class="lang-toggle" role="group" aria-label="Language switcher">
                     <button type="button" class="lang-btn lang-en-btn active" onclick="switchLanguage('en')">EN</button>
                     <button type="button" class="lang-btn lang-te-btn" onclick="switchLanguage('te')">తె</button>
@@ -69,20 +67,20 @@
         <!-- CINEMATIC HERO SLIDESHOW -->
         <section class="hero" id="home" aria-label="Sai Srinivasa Automobiles showcase">
             <div class="hero-slideshow" id="heroSlideshow" aria-hidden="true">
-                <div class="hero-slide active" data-dir="zoom" data-caption="Two-Wheelers, Four-Wheeler Spares &amp; Complete Tractor Works">
-                    <img src="/src/assets/images/hero_all_vehicles_1798125100050.jpg" alt="Motorcycle, car, and tractor together at Sai Srinivasa Automobiles workshop" loading="eager">
+                <div class="hero-slide active" data-dir="zoom" data-slide-idx="0" data-caption="Two-Wheelers, Four-Wheeler Spares &amp; Complete Tractor Works">
+                    <img src="/src/assets/images/hero_all_vehicles_1798125100050.jpg" alt="Motorcycle, car, and tractor together at Sai Srinivasa Automobiles workshop" loading="eager" decoding="async" fetchpriority="high">
                 </div>
-                <div class="hero-slide" data-dir="right" data-caption="Two-Wheeler Repair &amp; Workshop Bay">
-                    <img src="/src/assets/images/hero_motorcycle_workshop_1798122714736.jpg" alt="Motorcycle repair bay at Sai Srinivasa Automobiles" loading="lazy">
+                <div class="hero-slide" data-dir="right" data-slide-idx="1" data-caption="Two-Wheeler Repair &amp; Workshop Bay">
+                    <img src="/src/assets/images/hero_motorcycle_workshop_1798122714736.jpg" alt="Motorcycle repair bay at Sai Srinivasa Automobiles" loading="eager" decoding="async">
                 </div>
-                <div class="hero-slide" data-dir="left" data-caption="Complete Tractor Mechanical Works">
-                    <img src="/src/assets/images/hero_tractor_workshop_1798122717303.jpg" alt="Agricultural tractor in mechanical workshop" loading="lazy">
+                <div class="hero-slide" data-dir="left" data-slide-idx="2" data-caption="Complete Tractor Mechanical Works">
+                    <img src="/src/assets/images/hero_tractor_workshop_1798122717303.jpg" alt="Agricultural tractor in mechanical workshop" loading="eager" decoding="async">
                 </div>
-                <div class="hero-slide" data-dir="right" data-caption="Genuine Four-Wheeler Spare Parts">
-                    <img src="/src/assets/images/hero_car_spares_1798122714815.jpg" alt="Genuine car brake discs, pads, filters, and engine spares" loading="lazy">
+                <div class="hero-slide" data-dir="right" data-slide-idx="3" data-caption="Genuine Four-Wheeler Spare Parts">
+                    <img src="/src/assets/images/hero_car_spares_1798122714815.jpg" alt="Genuine car brake discs, pads, filters, and engine spares" loading="eager" decoding="async">
                 </div>
-                <div class="hero-slide" data-dir="left" data-caption="Brakes, Clutches &amp; Precision Drivetrain Spares">
-                    <img src="/src/assets/images/parts_drivetrain_engine_1798122718336.jpg" alt="Motorcycle chains, sprockets, piston kits, and bearings" loading="lazy">
+                <div class="hero-slide" data-dir="left" data-slide-idx="4" data-caption="Brakes, Clutches &amp; Precision Drivetrain Spares">
+                    <img src="/src/assets/images/parts_drivetrain_engine_1798122718336.jpg" alt="Motorcycle chains, sprockets, piston kits, and bearings" loading="eager" decoding="async">
                 </div>
             </div>
 
@@ -355,8 +353,8 @@
                 </div>
 
                 <div class="catalog-footer-row" id="exploreMoreContainer">
-                    <a href="spare-parts.html" class="btn btn-outline-light" style="align-self: flex-start;">
-                        <span data-i18n="btnExploreMoreParts">View Full Spare Parts Catalog</span>
+                    <a href="spare-parts.html" class="btn btn-primary catalog-view-all-btn" style="align-self: flex-start;">
+                        <span data-i18n="btnExploreMoreParts">View All Spare Parts</span>
                         <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                     </a>
                     <div class="catalog-help-strip">
@@ -879,7 +877,7 @@
             </button>
             <div class="modal-body">
                 <div class="modal-img-wrap">
-                    <img id="modalPartImg" src="" alt="Spare part preview" referrerpolicy="no-referrer" onerror="this.onerror=null; this.src=getVehicleSVG('part');">
+                    <img id="modalPartImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Spare part preview" referrerpolicy="no-referrer" onerror="this.onerror=null; if (typeof getVehicleSVG === 'function') this.src=getVehicleSVG('part');">
                 </div>
                 <div class="modal-info">
                     <span class="modal-kicker"><span id="modalVehicleBadge">Two Wheeler</span> · <span id="modalCategoryBadge">Brake</span></span>
@@ -924,12 +922,12 @@
     <div class="modal-overlay hidden" id="lightboxModal" onclick="closeLightbox()">
         <div class="lightbox-box" onclick="event.stopPropagation()">
             <button type="button" class="lightbox-close" onclick="closeLightbox()" aria-label="Close image preview">&times;</button>
-            <img id="lightboxImg" src="" alt="Gallery full view">
+            <img id="lightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Gallery full view">
             <p id="lightboxCaption" class="lightbox-caption"></p>
         </div>
     </div>
 
-    <script src="/pwa.js?v=5"></script>
-    <script src="/script.js?v=5"></script>
+    <script src="/pwa.js?v=9"></script>
+    <script src="/script.js?v=9"></script>
 </body>
 </html>
